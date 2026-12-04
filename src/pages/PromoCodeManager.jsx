@@ -36,14 +36,16 @@ export default function PromoCodeManager() {
 
   const createMutation = useMutation({
     mutationFn: async (data) => {
-      // Create directly via the entity API (admin-only via RLS) — the backend
-      // function route is unavailable on the current platform plan (402).
-      return base44.entities.PromoCode.create({
+      // Promo writes go through the backend function: it re-checks the admin
+      // role against the database, applies the field whitelist and forces
+      // current_uses to 0, none of which the browser can bypass.
+      const response = await base44.functions.invoke('createPromoCode', {
         ...data,
         code: String(data.code || '').toUpperCase().trim(),
         current_uses: 0,
         is_active: true
       });
+      return response.data?.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['promoCodes'] });
@@ -71,8 +73,13 @@ export default function PromoCodeManager() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.PromoCode.delete(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['promoCodes'] })
+    // Deletes go through the backend function too, behind the same admin gate.
+    mutationFn: (id) => base44.functions.invoke('deletePromoCode', { id }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['promoCodes'] }),
+    onError: (err) => {
+      const message = err?.response?.data?.error || err?.message || 'Failed to delete promo code';
+      toast.error(message);
+    }
   });
 
   // Check if user is admin

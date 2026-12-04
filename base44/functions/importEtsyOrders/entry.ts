@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.44";
+import { isVerifiedAdmin } from "../../shared/adminAuth.ts";
 import { getKeystring, getSharedSecret, getUserEtsyConnection, getAllActiveEtsyConnections, resolveEtsyShop, etsyJson } from "../../shared/etsyOauth.ts";
 import {
   buildOrder,
@@ -177,7 +178,9 @@ export default async function (req) {
     // owner_user_id is never trusted. The manual "Sync now" button requests the
     // caller's own scope; only an admin may run the all-connections broadcast
     // (which is how the scheduled automation runs).
-    const isAdmin = user.role === "admin";
+    // Role re-read from the database: the token's role claim can be stale, and
+    // this flag decides whether the caller may sync every seller's connection.
+    const isAdmin = await isVerifiedAdmin(base44, user);
     const wantsUserScope = payload.scope === "user" || payload.owner_user_id;
     const userId = (wantsUserScope || !isAdmin) ? user.id : null;
 

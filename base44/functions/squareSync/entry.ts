@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
+import { isVerifiedAdmin } from "../../shared/adminAuth.ts";
 import { ensureFreshToken } from "../../shared/squareOauth.ts";
 import {
   syncSquarePayments,
@@ -26,7 +27,7 @@ export default async function (req) {
 
     const body = await req.json().catch(() => ({}));
     const allUsers = body.all_users === true;
-    if (allUsers && user.role !== "admin") {
+    if (allUsers && !(await isVerifiedAdmin(base44, user))) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 

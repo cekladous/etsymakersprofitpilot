@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { requireAdmin } from '../../shared/adminAuth.ts';
 
 const SYSTEM_FIELDS = ['id', 'created_date', 'updated_date', 'created_by_id'];
 const CHUNK_SIZE = 100;
@@ -38,17 +39,11 @@ async function discard(base44, ids) {
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
-    if (!user) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    const auth = await requireAdmin(base44);
+    if (auth.error) {
+      return Response.json({ error: auth.error }, { status: auth.status });
     }
-
-    // Re-verify admin role from the database — don't trust the role
-    // from the auth token, which could be stale or tampered with.
-    const userRecords = await base44.asServiceRole.entities.User.filter({ id: user.id });
-    if (!userRecords[0] || userRecords[0].role !== 'admin') {
-      return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
-    }
+    const user = auth.user;
 
     console.log(`[AUDIT] fixCustomSaleOwnership invoked by user ${user.id} (${user.email || 'no email'})`);
 

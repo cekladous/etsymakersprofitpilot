@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.44";
+import { isVerifiedAdmin } from "../../shared/adminAuth.ts";
 import { getUserEtsyConnection, etsyJson } from "../../shared/etsyOauth.ts";
 import {
   buildOrder,
@@ -37,8 +38,11 @@ export default async function (req) {
 
     const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
-    // Maintenance operation: re-writes financial records for a seller.
-    if (user.role !== "admin") return Response.json({ error: "Forbidden" }, { status: 403 });
+    // Maintenance operation: re-writes financial records for a seller. The role is
+    // re-read from the database rather than taken from the token's claim.
+    if (!(await isVerifiedAdmin(base44, user))) {
+      return Response.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const payload = await req.json().catch(() => ({}));
     const targetUserId = payload.owner_user_id || user.id;
