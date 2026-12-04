@@ -10,9 +10,31 @@
  * - Payment Account CSV import (generic, e.g. "online")
  */
 
-// Square processing fee rates (2026 US, from Settings defaults)
-export const SQUARE_FEE_PERCENT = 0.029;
-export const SQUARE_FEE_FIXED = 0.30;
+// Square in-person (card present) processing fee — 2026 US defaults.
+// The seller's Settings override these; only used when Settings is unavailable.
+// Note: Settings.square_fee_percent/fixed is the ONLINE/invoice rate and is a
+// different rate, so in-person sales must not use it.
+export const DEFAULT_SQUARE_INPERSON_FEE_PERCENT = 2.6;
+export const DEFAULT_SQUARE_INPERSON_FEE_FIXED = 0.15;
+
+/**
+ * The seller's configured Square in-person fee, as a decimal rate + fixed amount.
+ * Falls back to the 2026 US defaults when Settings is missing or has no value.
+ */
+export function getSquareInPersonFee(settings) {
+  const percent = Number(settings?.square_inperson_fee_percent);
+  const fixed = Number(settings?.square_inperson_fee_fixed);
+  return {
+    rate: (Number.isFinite(percent) ? percent : DEFAULT_SQUARE_INPERSON_FEE_PERCENT) / 100,
+    fixed: Number.isFinite(fixed) ? fixed : DEFAULT_SQUARE_INPERSON_FEE_FIXED,
+  };
+}
+
+/** The seller's configured Etsy transaction fee rate, as a decimal. */
+export function getEtsyTransactionRate(settings) {
+  const percent = Number(settings?.etsy_transaction_fee_percent);
+  return (Number.isFinite(percent) ? percent : 6.5) / 100;
+}
 
 /**
  * Detect whether an order was processed as an in-person Square sale.

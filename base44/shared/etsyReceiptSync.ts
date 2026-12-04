@@ -8,6 +8,7 @@
 // set of API imports.
 
 import { etsyJson } from "./etsyOauth.ts";
+import { computeEtsyFeeParts } from "./etsyFeeMath.ts";
 
 /** Etsy Money object -> dollars. */
 export function money(value) {
@@ -107,36 +108,23 @@ export function buildOrder(receipt, transactions, payments, userId) {
 /**
  * Fee breakdown for one order.
  * - Etsy's real payment record supplies the processing fee when it exists.
- * - Transaction (6.5% of items + shipping) and listing ($0.20 per item) fees are
- *   charged to the seller's Etsy account, not the payment, and the payment-account
- *   ledger endpoint is not available to us — so those stay rate-based estimates and
- *   are labelled as such.
+ * - Transaction and listing fees are charged to the seller's Etsy account, not the
+ *   payment, and the payment-account ledger endpoint is not available to us — so
+ *   those stay rate-based estimates and are labelled as such.
  * - Offsite ads / Share & Save are never estimated: they are only booked when Etsy's
  *   own data reports them.
+ * The fee arithmetic (fee base, discount/refund handling, listing renewals) lives in
+ * etsyFeeMath.ts, shared with etsyFees.estimateOrderFees.
  */
 export function buildFees(order, settings, actualPaymentFee = 0) {
-  const s = settings || {};
-  const listingFeeRate = num(s.etsy_listing_fee ?? 0.2);
-  const txnPct = num(s.etsy_transaction_fee_percent ?? 6.5);
-  const procPct = num(s.payment_processing_fee_percent ?? 3.0);
-  const procFixed = num(s.payment_processing_fee_fixed ?? 0.25);
+  const parts = computeEtsyFeeParts(order, settings);
 
-  const items = num(order.order_value);
-  const shipping = num(order.shipping_charged);
-  const tax = num(order.sales_tax);
-  const discount = num(order.discount_amount);
-  const refund = num(order.refund_amount);
-  const qty = num(order.number_of_items) || 1;
-
-  const sellable = Math.max(0, items + shipping - discount - refund);
-  const listing = listingFeeRate * qty;
-  const transaction = sellable * txnPct / 100;
+  const listing = parts.listing;
+  const transaction = parts.transaction;
 
   const actual = num(actualPaymentFee);
   const hasActual = actual > 0;
-  const processing = hasActual
-    ? actual
-    : Math.max(0, sellable + tax) * procPct / 100 + procFixed;
+  const processing = hasActual ? actual : parts.processingEstimate;
 
   const totalFees = round(listing + transaction + processing);
 

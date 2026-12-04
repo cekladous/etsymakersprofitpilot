@@ -192,6 +192,14 @@ export default function Orders() {
     }, "-date", 1000),
   });
 
+  // The seller's configured fee rates — net earnings must use these, not hardcoded ones.
+  const { data: settingsRecords = [] } = useQuery({
+    queryKey: ["settings", user?.id],
+    enabled: !!user,
+    queryFn: () => base44.entities.Settings.filter({ owner_user_id: user.id }),
+  });
+  const settings = settingsRecords[0] || null;
+
   const bulkDeleteMutation = useMutation({
     mutationFn: async (ids) => {
       console.log('Starting bulk delete for', ids.length, 'orders');
@@ -336,7 +344,7 @@ export default function Orders() {
       const matchesFeesMin = columnFilters.feesMin === "" || feeTotal >= parseFloat(columnFilters.feesMin);
       const matchesFeesMax = columnFilters.feesMax === "" || feeTotal <= parseFloat(columnFilters.feesMax);
       
-      const profit = calculateNetEarnings(order, orderFee);
+      const profit = calculateNetEarnings(order, orderFee, settings);
       const matchesProfitMin = columnFilters.profitMin === "" || profit >= parseFloat(columnFilters.profitMin);
       const matchesProfitMax = columnFilters.profitMax === "" || profit <= parseFloat(columnFilters.profitMax);
       
@@ -364,7 +372,7 @@ export default function Orders() {
              matchesItemMin && matchesItemMax && matchesFeesMin && matchesFeesMax &&
              matchesProfitMin && matchesProfitMax && matchesStatus && matchesDate && matchesCustomer;
     });
-  }, [etsyOrders, columnFilters, dateRange, customerFilter, orderFees]);
+  }, [etsyOrders, columnFilters, dateRange, customerFilter, orderFees, settings]);
 
   // Etsy-only orders: excludes Square/in-person orders (which Etsy's Activity
   // Summary never includes). Used for all Etsy-only KPIs. Square orders remain
@@ -521,7 +529,7 @@ export default function Orders() {
   // transaction + processing fees + Share & Save credit, but before shop-level costs.
   const sumOfOrderProfits = revenueEtsyOrders.reduce((sum, o) => {
     const fees = findOrderFee(orderFees, o.order_id);
-    return sum + calculateNetEarnings(o, fees);
+    return sum + calculateNetEarnings(o, fees, settings);
   }, 0);
   // Shop-level costs bridge the gap between sum-of-order-profits and totalNetEarnings:
   // listing fees, Etsy Ads, Offsite Ads, other shop fees not tied to individual orders.
@@ -691,7 +699,7 @@ export default function Orders() {
       ["Order ID", "Date", "Buyer", "Items", "Order Value", "Shipping", "Sales Tax", "Total Fees", "Net"],
       ...filteredOrders.map(o => {
         const fees = findOrderFee(orderFees, o.order_id);
-        const netEarnings = calculateNetEarnings(o, fees);
+        const netEarnings = calculateNetEarnings(o, fees, settings);
         return [
           o.order_id,
           o.sale_date,
@@ -1027,10 +1035,10 @@ export default function Orders() {
     },
     {
       header: "Order Profit",
-      sortValue: (row) => calculateNetEarnings(row, findOrderFee(orderFees, row.order_id)),
+      sortValue: (row) => calculateNetEarnings(row, findOrderFee(orderFees, row.order_id), settings),
       render: (row) => {
         const fees = findOrderFee(orderFees, row.order_id);
-        const netEarnings = calculateNetEarnings(row, fees);
+        const netEarnings = calculateNetEarnings(row, fees, settings);
         return (
           <span className="font-semibold text-emerald-600">
             {formatCurrency(netEarnings)}
@@ -1835,6 +1843,7 @@ export default function Orders() {
       <OrderDetailSheet
         order={etsyOrders.find(o => o.id === detailOrderId)}
         orderFees={findOrderFee(orderFees, etsyOrders.find(o => o.id === detailOrderId)?.order_id)}
+        settings={settings}
         open={!!detailOrderId && !bulkDeleteMutation.isPending}
         onOpenChange={(open) => !open && closeOrderDetail()}
       />

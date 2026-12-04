@@ -8,16 +8,16 @@
  * are NOT attributed to individual orders — they appear only in the shop-wide
  * statement totals via aggregateFinancials.
  *
- * When no statement has been imported yet we estimate using:
- *   - Etsy's standard 6.5% transaction fee on the pre-tax revenue (for online orders)
- *   - Square's 2.9% + $0.30 processing fee (for in-person Square orders)
+ * When no statement has been imported yet we estimate using the seller's configured
+ * Settings rates (the same ones profitCalculator uses), so the two never disagree:
+ *   - the configured Etsy transaction fee on the pre-tax revenue (online orders)
+ *   - the configured Square in-person fee (in-person Square orders)
  *   - order.card_processing_fees stored from the sold-orders CSV (for online orders)
+ * The 2026 US defaults are used only when Settings is unavailable.
  * Sales tax is NEVER part of net earnings.
  */
 
-import { isSquareInPersonOrder, SQUARE_FEE_PERCENT, SQUARE_FEE_FIXED } from "@/components/shared/channelUtils";
-
-const ETSY_TRANSACTION_RATE = 0.065;
+import { isSquareInPersonOrder, getSquareInPersonFee, getEtsyTransactionRate } from "@/components/shared/channelUtils";
 
 /**
  * Find the best OrderFee record for an order.
@@ -46,7 +46,7 @@ export function perOrderFees(orderFees) {
     (orderFees.share_save_credit || 0);
 }
 
-export function calculateNetEarnings(order, orderFees) {
+export function calculateNetEarnings(order, orderFees, settings) {
   if (!order) return 0;
 
   const revenueExclTax =
@@ -68,19 +68,20 @@ export function calculateNetEarnings(order, orderFees) {
     return netRevenue - effectiveFees;
   }
 
-  // Fallback: use Square's processing fee for in-person Square orders,
-  // Etsy's standard rate for everything else
+  // Fallback: use the configured Square in-person fee for in-person Square orders,
+  // the configured Etsy transaction rate for everything else
   if (isSquareInPersonOrder(order)) {
-    const estimatedSquareFee = Math.round((netRevenue * SQUARE_FEE_PERCENT + SQUARE_FEE_FIXED) * 100) / 100;
+    const squareFee = getSquareInPersonFee(settings);
+    const estimatedSquareFee = Math.round((netRevenue * squareFee.rate + squareFee.fixed) * 100) / 100;
     return netRevenue - estimatedSquareFee;
   }
 
-  const estimatedTransactionFee = Math.round(netRevenue * ETSY_TRANSACTION_RATE * 100) / 100;
+  const estimatedTransactionFee = Math.round(netRevenue * getEtsyTransactionRate(settings) * 100) / 100;
   const processingFee = order.card_processing_fees || 0;
   return netRevenue - estimatedTransactionFee - processingFee;
 }
 
-export function calculateTotalNetEarnings(orders, orderFees) {
+export function calculateTotalNetEarnings(orders, orderFees, settings) {
   if (!Array.isArray(orders)) return 0;
-  return orders.reduce((sum, o) => sum + calculateNetEarnings(o, findOrderFee(orderFees, o.order_id)), 0);
+  return orders.reduce((sum, o) => sum + calculateNetEarnings(o, findOrderFee(orderFees, o.order_id), settings), 0);
 }

@@ -16,9 +16,9 @@ import { Link2, Unlink, Loader2, Square } from "lucide-react";
 import { format } from "date-fns";
 import { calculateNetEarnings, perOrderFees } from "@/components/shared/netEarnings";
 import ChannelBadge from "@/components/orders/ChannelBadge";
-import { isSquareInPersonOrder, SQUARE_FEE_PERCENT, SQUARE_FEE_FIXED } from "@/components/shared/channelUtils";
+import { isSquareInPersonOrder, getSquareInPersonFee, getEtsyTransactionRate } from "@/components/shared/channelUtils";
 
-export default function OrderDetailSheet({ order, orderFees, open, onOpenChange }) {
+export default function OrderDetailSheet({ order, orderFees, settings, open, onOpenChange }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [paymentIdInput, setPaymentIdInput] = useState("");
@@ -71,11 +71,12 @@ export default function OrderDetailSheet({ order, orderFees, open, onOpenChange 
 
   const shareSaveCredit = orderFees?.share_save_credit || 0;
 
-  // Etsy's standard transaction fee rate (6.5% as of 2023-present)
-  const ETSY_TRANSACTION_RATE = 0.065;
+  // Rates come from the seller's Settings (same source as profitCalculator);
+  // defaults apply only when Settings is unavailable.
   const isSquare = isSquareInPersonOrder(order);
-  const estimatedTransactionFee = Math.round(revenueExclTax * ETSY_TRANSACTION_RATE * 100) / 100;
-  const estimatedSquareFee = Math.round((revenueExclTax * SQUARE_FEE_PERCENT + SQUARE_FEE_FIXED) * 100) / 100;
+  const estimatedTransactionFee = Math.round(revenueExclTax * getEtsyTransactionRate(settings) * 100) / 100;
+  const squareInPersonFee = getSquareInPersonFee(settings);
+  const estimatedSquareFee = Math.round((revenueExclTax * squareInPersonFee.rate + squareInPersonFee.fixed) * 100) / 100;
 
   // Fees & credits total = -(per-order fees + tax)
   // Only transaction + processing - share_save + tax remitted by Etsy
@@ -89,7 +90,7 @@ export default function OrderDetailSheet({ order, orderFees, open, onOpenChange 
   // true only when an Etsy statement import has been done for this order
   const hasStatementData = !!orderFees || order.source === 'etsy_statement';
 
-  const calculatedNetEarnings = calculateNetEarnings(order, orderFees || null);
+  const calculatedNetEarnings = calculateNetEarnings(order, orderFees || null, settings);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

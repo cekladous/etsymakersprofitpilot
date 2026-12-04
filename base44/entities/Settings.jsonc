@@ -37,7 +37,7 @@
     "etsy_listing_fee": {
       "type": "number",
       "default": 0.2,
-      "description": "Etsy listing fee per item (2026: $0.20)"
+      "description": "Etsy listing fee per listing renewal (2026: $0.20)"
     },
     "etsy_transaction_fee_percent": {
       "type": "number",
@@ -90,7 +90,7 @@
     "offsite_ads_rate": {
       "type": "number",
       "default": 15,
-      "description": "Offsite Ads percentage of order revenue (excluding tax)"
+      "description": "Offsite Ads percentage of order revenue (excluding tax), capped at $100 per order"
     },
     "paypal_fee_percent": {
       "type": "number",
@@ -105,12 +105,22 @@
     "square_fee_percent": {
       "type": "number",
       "default": 3.3,
-      "description": "Square online fee percentage (2026: 3.3%)"
+      "description": "Square online/invoice fee percentage (2026: 3.3%)"
     },
     "square_fee_fixed": {
       "type": "number",
       "default": 0.3,
-      "description": "Square online fixed fee (2026: $0.30)"
+      "description": "Square online/invoice fixed fee (2026: $0.30)"
+    },
+    "square_inperson_fee_percent": {
+      "type": "number",
+      "default": 2.6,
+      "description": "Square in-person (card present) fee percentage (2026 US: 2.6%)"
+    },
+    "square_inperson_fee_fixed": {
+      "type": "number",
+      "default": 0.15,
+      "description": "Square in-person (card present) fixed fee (2026 US: $0.15)"
     },
     "venmo_business_fee_percent": {
       "type": "number",
