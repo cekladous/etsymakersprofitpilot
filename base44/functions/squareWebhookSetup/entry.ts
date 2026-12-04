@@ -1,7 +1,10 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { getUserSquareConnection, SQUARE_API, SQUARE_VERSION } from "../../shared/squareOauth.ts";
+import { SQUARE_WEBHOOK_URL } from "../../shared/squareWebhookConfig.ts";
 
-const WEBHOOK_URL = "https://makersprofitpilot.base44.app/functions/squareWebhook";
+// Square signs the registered notification URL together with each event body, so
+// this URL must be byte-identical to the one squareWebhook verifies against.
+const WEBHOOK_URL = SQUARE_WEBHOOK_URL;
 const EVENT_TYPES = ["payment.updated", "invoice.updated", "invoice.payment_made", "refund.updated"];
 
 async function squareCall(token, path, options = {}) {

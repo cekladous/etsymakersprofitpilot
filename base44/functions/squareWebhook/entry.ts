@@ -5,6 +5,7 @@ import {
   squareInvoiceTotalCents,
   syncLinkedJobPrice,
 } from "../../shared/squareSync.ts";
+import { SQUARE_WEBHOOK_URL, SQUARE_SIGNATURE_HEADER } from "../../shared/squareWebhookConfig.ts";
 
 function decodeBase64(value) {
   try {
@@ -36,7 +37,10 @@ export default async function (req) {
     }
 
     const body = await req.text();
-    const signature = req.headers.get("x-square-hmac-sha256");
+    // Square's actual header name is `x-square-hmacsha256-signature` (no hyphen
+    // between hmac and sha256). The legacy `x-square-signature` header uses a
+    // separate SHA-1 scheme and is deliberately NOT accepted here.
+    const signature = req.headers.get(SQUARE_SIGNATURE_HEADER);
     const webhookSecret = Deno.env.get("SQUARE_WEBHOOK_SECRET");
 
     if (!webhookSecret) {
@@ -54,20 +58,33 @@ export default async function (req) {
       false,
       ["sign"]
     );
-    const bodyData = encoder.encode(body);
-    const signatureBuffer = await crypto.subtle.sign("HMAC", cryptoKey, bodyData);
+    // SECURITY / CORRECTNESS: Square signs `notificationUrl + rawBody`, in that
+    // order — not the body alone — then base64 encodes the HMAC. The URL comes
+    // from the same shared constant that registers the subscription.
+    const signedPayload = encoder.encode(SQUARE_WEBHOOK_URL + body);
+    const signatureBuffer = await crypto.subtle.sign("HMAC", cryptoKey, signedPayload);
     // SECURITY: compare the HMACs in constant time — plain string equality
     // short-circuits on the first differing character, which leaks how many
     // leading characters of a forged signature are correct.
-    const providedSignature = signature ? decodeBase64(signature) : null;
+    const providedSignature = signature ? decodeBase64(signature.trim()) : null;
     if (!timingSafeEqual(new Uint8Array(signatureBuffer), providedSignature)) {
-      console.warn("Invalid webhook signature");
+      // Distinguish the two failure modes so the logs point at the real cause:
+      // a missing header vs. a signature computed with the wrong key/URL.
+      console.warn(
+        signature
+          ? "Invalid webhook signature: HMAC mismatch — check that SQUARE_WEBHOOK_SECRET is the subscription's signature key and that the registered URL matches exactly"
+          : `Invalid webhook signature: missing ${SQUARE_SIGNATURE_HEADER} header`
+      );
       return Response.json({ error: "Invalid signature" }, { status: 401 });
     }
 
     const payload = JSON.parse(body);
     const eventType = payload.type || "";
     const merchantId = payload.merchant_id || "";
+
+    // Positive signal in the logs that a real, correctly signed event got through
+    // (the absence of this line is what a silently rejected webhook looks like).
+    console.log(`Square webhook accepted: ${eventType || "unknown type"} (merchant ${merchantId || "unknown"})`);
 
     const base44 = createClientFromRequest(req);
 
