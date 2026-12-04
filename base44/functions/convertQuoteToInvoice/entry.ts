@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { nextInvoiceNumber } from "../../shared/invoiceNumbering.ts";
 
-Deno.serve(async (req) => {
+export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
@@ -14,11 +15,9 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Quote not found' }, { status: 404 });
     }
 
-    // Generate invoice number: INV-YYYYMMDD-XXXX
     const now = new Date();
-    const dateStr = now.toISOString().split('T')[0].replace(/-/g, '');
-    const random = Math.floor(1000 + Math.random() * 9000);
-    const invoiceNumber = `INV-${dateStr}-${random}`;
+    // Per-seller sequential number from the single allocator (INV-2026-0001).
+    const invoiceNumber = await nextInvoiceNumber(base44, user.id);
 
     const invoice = await base44.entities.Invoice.create({
       owner_user_id: user.id,
@@ -60,4 +59,4 @@ Deno.serve(async (req) => {
     console.error('Convert quote to invoice error:', error);
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

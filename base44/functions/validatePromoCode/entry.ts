@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { checkPromoCode } from "../../shared/promoValidation.ts";
 
 Deno.serve(async (req) => {
   try {
@@ -27,23 +28,17 @@ Deno.serve(async (req) => {
 
     const promo = promoCodes[0];
 
-    // Check expiration
-    if (promo.expires_at && new Date(promo.expires_at) < new Date()) {
-      return Response.json({ valid: false, error: 'Promo code has expired' }, { status: 200 });
-    }
-
-    // Check usage limit (-1 means unlimited)
-    const isLimited = promo.max_uses != null && promo.max_uses !== -1;
-    if (isLimited && (promo.current_uses || 0) >= promo.max_uses) {
-      return Response.json({ valid: false, error: 'Promo code usage limit reached' }, { status: 200 });
-    }
-
-    // Check if plan matches, when a plan was requested
-    if (planId && promo.plan_id !== planId) {
-      return Response.json({ 
-        valid: false, 
-        error: `Promo code is for ${promo.plan_id}, not ${planId}` 
-      }, { status: 200 });
+    // Active / expiry (end of day) / usage / plan — one shared ruleset.
+    const check = checkPromoCode(promo, { planId });
+    if (!check.valid) {
+      const messages = {
+        not_found: 'Invalid promo code',
+        inactive: 'Invalid promo code',
+        expired: 'Promo code has expired',
+        usage_limit: 'Promo code usage limit reached',
+        plan_mismatch: `Promo code is for ${promo.plan_id}, not ${planId}`,
+      };
+      return Response.json({ valid: false, error: messages[check.reason] }, { status: 200 });
     }
 
     return Response.json({

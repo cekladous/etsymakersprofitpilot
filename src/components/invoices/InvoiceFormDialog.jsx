@@ -18,13 +18,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { User, Package, Clock } from "lucide-react";
 import CustomerSearchSelect from "@/components/customers/CustomerSearchSelect";
 
-const generateInvoiceNumber = () => {
-  const now = new Date();
-  const dateStr = now.toISOString().split('T')[0].replace(/-/g, '');
-  const random = Math.floor(1000 + Math.random() * 9000);
-  return `INV-${dateStr}-${random}`;
-};
-
 export default function InvoiceFormDialog({ open, onOpenChange, invoice }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -71,7 +64,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, invoice }) {
       });
     } else {
       setFormData({
-        invoice_number: generateInvoiceNumber(),
+        invoice_number: "",
         project_name: "",
         customer_name: "",
         customer_email: "",
@@ -99,11 +92,37 @@ export default function InvoiceFormDialog({ open, onOpenChange, invoice }) {
     }
   }, [invoice, open]);
 
+  // New invoices draw their number from the server — the same allocator the
+  // quote-to-invoice conversion uses, so the two can never diverge.
+  useEffect(() => {
+    if (!open || invoice) return;
+    let cancelled = false;
+    base44.functions
+      .invoke("nextInvoiceNumber", {})
+      .then((response) => {
+        const number = response.data?.invoice_number;
+        if (cancelled || !number) return;
+        setFormData((prev) =>
+          String(prev.invoice_number || "").trim() ? prev : { ...prev, invoice_number: number }
+        );
+      })
+      .catch((err) => console.error("Could not allocate an invoice number:", err));
+    return () => {
+      cancelled = true;
+    };
+  }, [open, invoice]);
+
   const saveMutation = useMutation({
     mutationFn: async (data) => {
+      // Safety net: if the number has not arrived yet, ask for one before saving.
+      let payload = data;
+      if (!invoice && !String(data.invoice_number || "").trim()) {
+        const response = await base44.functions.invoke("nextInvoiceNumber", {});
+        payload = { ...data, invoice_number: response.data.invoice_number };
+      }
       const saved = invoice
         ? await base44.entities.Invoice.update(invoice.id, data)
-        : await base44.entities.Invoice.create({ ...data, owner_user_id: user.id });
+        : await base44.entities.Invoice.create({ ...payload, owner_user_id: user.id });
       // Keep the production job's price in step with what the customer is billed.
       await syncLinkedJobPrice({
         quoteId: saved?.quote_id || data.quote_id,

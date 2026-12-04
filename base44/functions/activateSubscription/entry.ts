@@ -1,12 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { checkPromoCode } from "../../shared/promoValidation.ts";
 
 const PLAN_IDS = ['maker_plus', 'maker_pro'];
-
-function isExpired(expiresAt) {
-  if (!expiresAt) return false;
-  const expiry = new Date(String(expiresAt).slice(0, 10) + 'T23:59:59');
-  return expiry < new Date();
-}
 
 function oneYearFromNow() {
   const d = new Date();
@@ -41,18 +36,18 @@ export default async function (req) {
     if (!promo) {
       return Response.json({ error: 'Promo code not found' }, { status: 404 });
     }
-    if (promo.is_active === false) {
-      return Response.json({ error: 'This promo code is no longer active' }, { status: 410 });
-    }
-    if (isExpired(promo.expires_at)) {
-      return Response.json({ error: 'This promo code has expired' }, { status: 410 });
-    }
-    const isLimited = promo.max_uses != null && promo.max_uses !== -1;
-    if (isLimited && (promo.current_uses || 0) >= promo.max_uses) {
-      return Response.json({ error: 'This promo code has reached its usage limit' }, { status: 409 });
-    }
-    if (promo.plan_id !== planId) {
-      return Response.json({ error: 'This promo code is for a different plan' }, { status: 400 });
+    // Active / expiry (end of day) / usage / plan — one shared ruleset.
+    const check = checkPromoCode(promo, { planId });
+    if (!check.valid) {
+      const messages = {
+        not_found: 'Promo code not found',
+        inactive: 'This promo code is no longer active',
+        expired: 'This promo code has expired',
+        usage_limit: 'This promo code has reached its usage limit',
+        plan_mismatch: 'This promo code is for a different plan',
+      };
+      const statuses = { not_found: 404, usage_limit: 409, plan_mismatch: 400 };
+      return Response.json({ error: messages[check.reason] }, { status: statuses[check.reason] || 410 });
     }
     if (promo.discount_type !== 'free') {
       return Response.json({ error: 'This promo code cannot be redeemed for free activation' }, { status: 400 });

@@ -58,44 +58,10 @@ export default function InvoicesPage() {
 
   const convertToInvoiceMutation = useMutation({
     mutationFn: async (quoteId) => {
-      const currentUser = await base44.auth.me();
-      const quote = await base44.entities.Quote.get(quoteId);
-      if (!quote) throw new Error('Quote not found');
-      const now = new Date();
-      const dateStr = now.toISOString().split('T')[0].replace(/-/g, '');
-      const random = Math.floor(1000 + Math.random() * 9000);
-      const invoiceNumber = `INV-${dateStr}-${random}`;
-      const invoice = await base44.entities.Invoice.create({
-        owner_user_id: currentUser.id,
-        invoice_number: invoiceNumber,
-        quote_id: quote.id,
-        project_name: quote.project_name,
-        customer_id: quote.customer_id || '',
-        customer_name: quote.customer_name,
-        customer_email: quote.customer_email || '',
-        customer_phone: quote.customer_phone || '',
-        customer_state: quote.customer_state || '',
-        invoice_date: now.toISOString().split('T')[0],
-        due_date: quote.due_date || '',
-        status: 'Sent',
-        materials: quote.materials || [],
-        machines: quote.machines || [],
-        labor_hours: quote.labor_hours || 0,
-        labor_minutes: quote.labor_minutes || 0,
-        labor_rate: quote.labor_rate || 0,
-        shipping_cost: quote.shipping_cost || 0,
-        payment_method: quote.payment_method || '',
-        line_items: quote.line_items || [],
-        subtotal: quote.subtotal || 0,
-        tax_rate: quote.tax_rate || 0,
-        tax_amount: quote.tax_amount || 0,
-        total: quote.total || 0,
-        amount_paid: 0,
-        balance_due: quote.total || 0,
-        notes: quote.notes || ''
-      });
-      await base44.entities.Quote.update(quote.id, { status: 'Invoiced' });
-      return { invoice };
+      // Same server-side conversion the Quotes page uses — one implementation,
+      // with the ownership check and the invoice numbering inside it.
+      const response = await base44.functions.invoke("convertQuoteToInvoice", { quoteId });
+      return { invoice: response.data.invoice };
     },
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
