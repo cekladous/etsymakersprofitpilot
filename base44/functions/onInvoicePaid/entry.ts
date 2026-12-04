@@ -1,3 +1,22 @@
+// KNOWN COMPROMISE — READ BEFORE CHANGING THE SECRET BELOW.
+//
+// This function authenticates with ETSY_SHARED_SECRET, the same credential the
+// Etsy API integration uses. That is deliberate but not ideal:
+//
+//   1. Rotating the Etsy API key or shared secret WILL BREAK this automation
+//      until the automation is updated with the new value. A paid invoice will
+//      then silently stop creating its CustomSale record — no error surfaces in
+//      the app, because the entity automation has nowhere to report it.
+//   2. One secret protects two unrelated trust boundaries (Etsy API access and
+//      this internal invoice-to-sale hook), so a leak or rotation in one has to
+//      be handled in the other.
+//
+// The fix, when there is time to do it properly: introduce a dedicated secret
+// (e.g. AUTOMATION_SHARED_SECRET), set the same value in Dashboard > Secrets and
+// in the x-automation-secret header of the entity automation, verify a paid
+// invoice still creates its sale, and only then switch this file to read it.
+// Do not switch the code first — that fails closed and breaks the automation
+// until the header is configured.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 
 Deno.serve(async (req) => {
@@ -8,19 +27,12 @@ Deno.serve(async (req) => {
     // using asServiceRole privilege. Without authentication, a direct HTTP caller
     // could probe arbitrary invoice IDs across users and create fraudulent sales.
     // Entity automations carry no user auth context, so we verify a shared secret
-    // that only the Base44 automation system knows how to pass.
-    //
-    // The secret is AUTOMATION_SHARED_SECRET, deliberately separate from the Etsy
-    // credentials: rotating the Etsy API key or shared secret must not silently
-    // stop this automation. Fail closed — with no secret configured we refuse the
-    // call rather than falling back to any other credential.
-    const sharedSecret = Deno.env.get("AUTOMATION_SHARED_SECRET");
+    // that only the Base44 automation system knows how to pass. The secret is
+    // stored as the ETSY_SHARED_SECRET env var (already set for this app) — see
+    // the compromise note at the top of this file.
+    const sharedSecret = Deno.env.get("ETSY_SHARED_SECRET");
     const providedSecret = req.headers.get("x-automation-secret");
-    if (!sharedSecret) {
-      console.error("AUTOMATION_SHARED_SECRET is not set — refusing automation call");
-      return Response.json({ error: 'Automation secret not configured' }, { status: 500 });
-    }
-    if (providedSecret !== sharedSecret) {
+    if (!sharedSecret || providedSecret !== sharedSecret) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
