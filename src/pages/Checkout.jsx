@@ -48,57 +48,41 @@ export default function Checkout() {
     setPromoLoading(true);
     setError('');
     try {
-      const codes = await base44.entities.PromoCode.filter({ code: promoCode.toUpperCase().trim() });
-      const promo = codes[0];
-      if (!promo) { setAppliedPromo(null); setError('Promo code not found'); return; }
-      if (promo.is_active === false) { setAppliedPromo(null); setError('This promo code is no longer active'); return; }
-      if (promo.expires_at && new Date(promo.expires_at) < new Date()) { setAppliedPromo(null); setError('This promo code has expired'); return; }
-      if (promo.max_uses != null && promo.max_uses !== -1 && (promo.current_uses || 0) >= promo.max_uses) {
-        setAppliedPromo(null); setError('This promo code has reached its usage limit'); return;
+      const response = await base44.functions.invoke('validatePromoCode', {
+        code: promoCode.toUpperCase().trim(),
+      });
+      const result = response.data || {};
+      if (!result.valid) {
+        setAppliedPromo(null);
+        setError(result.error || 'Promo code not found');
+        return;
       }
-      setAppliedPromo(promo);
+      setAppliedPromo(result);
     } catch (err) {
       console.error('Promo validation error:', err);
-      setError('Could not validate promo code. Please try again.');
+      setAppliedPromo(null);
+      setError(err?.response?.data?.error || 'Could not validate promo code. Please try again.');
     } finally {
       setPromoLoading(false);
     }
-  };
-
-  const yearFromNow = () => {
-    const d = new Date();
-    d.setFullYear(d.getFullYear() + 1);
-    return d.toISOString().slice(0, 10);
   };
 
   const handleRedeemFree = async () => {
     setLoading(true);
     setError('');
     try {
-      const user = await base44.auth.me();
-      const grantPlan = appliedPromo.plan_id || planId;
-      const existing = await base44.entities.Subscription.filter({ owner_user_id: user.id });
-      const payload = {
-        plan_id: grantPlan,
-        status: 'active',
-        founders_pricing: true,
-        current_period_start: new Date().toISOString().slice(0, 10),
-        current_period_end: yearFromNow(),
-        billing_notes: 'Promo code ' + appliedPromo.code + ' redeemed ' + new Date().toISOString().slice(0, 10)
-      };
-      if (existing[0]) {
-        await base44.entities.Subscription.update(existing[0].id, payload);
-      } else {
-        await base44.entities.Subscription.create({ owner_user_id: user.id, ...payload });
+      const response = await base44.functions.invoke('activateSubscription', {
+        code: appliedPromo.code,
+        planId: appliedPromo.plan_id || planId,
+      });
+      if (!response.data?.success) {
+        throw new Error(response.data?.error || 'Could not activate your plan.');
       }
-      try {
-        await base44.entities.PromoCode.update(appliedPromo.id, { current_uses: (appliedPromo.current_uses || 0) + 1 });
-      } catch (e) { /* counter update requires admin; safe to skip */ }
       setSuccess(true);
       setTimeout(() => navigate(createPageUrl('Settings') + '?tab=subscription&success=true'), 1500);
     } catch (err) {
       console.error('Redemption error:', err);
-      setError('Could not activate your plan. Please try again or contact support.');
+      setError(err?.response?.data?.error || err?.message || 'Could not activate your plan. Please try again or contact support.');
     } finally {
       setLoading(false);
     }
