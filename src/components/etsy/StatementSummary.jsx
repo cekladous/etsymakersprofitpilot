@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import { isSquareInPersonOrder } from "@/components/shared/channelUtils";
+import { orderNetSales } from "@/components/shared/orderRevenue";
 
 export default function StatementSummary({ user }) {
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().substring(0, 7));
@@ -76,12 +77,14 @@ export default function StatementSummary({ user }) {
 
     // Net sales: exclude sales tax and CO retail delivery fee (government-mandated, not seller revenue)
     const salesTax = etsyOnlyOrders.reduce((s, o) => s + (o.sales_tax || 0), 0);
-    // CO retail delivery fee = portion of order_total that is neither item, shipping, tax, nor discount
-    const coRetailDeliveryFee = etsyOnlyOrders.reduce((s, o) => {
-      const expected = (o.order_value || 0) + (o.shipping_charged || 0) + (o.sales_tax || 0) - (o.discount_amount || 0);
-      return s + Math.max(0, (o.order_total || 0) - expected - (o.handling_fee || 0));
-    }, 0);
-    const netSales = grossSales - salesTax - coRetailDeliveryFee + salesTaxCreditFromRefunds;
+    // CO retail delivery fee: only what Etsy charged as a buyer-paid fee (its own
+    // "Buyer Fee" lines), never a leftover from an order's other fields.
+    const coRetailDeliveryFee = lines
+      .filter(l => String(l.type || '').toLowerCase() === 'buyer fee')
+      .reduce((s, l) => s + Math.abs(l.amount || 0), 0);
+    // Net sales from the orders themselves: discount applied once (source-aware) and
+    // tax/buyer-paid fees excluded, so it matches Etsy's Sales figure.
+    const netSales = etsyOnlyOrders.reduce((s, o) => s + orderNetSales(o), 0) - periodRefunds + salesTaxCreditFromRefunds;
 
     const feeLines = lines.filter(l => l.section === 'fees');
     const feesTotal = feeLines.reduce((s, l) => s + (l.amount || 0), 0);

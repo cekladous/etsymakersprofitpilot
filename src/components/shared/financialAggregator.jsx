@@ -5,6 +5,7 @@
  */
 
 import { isSquareInPersonOrder } from "@/components/shared/channelUtils";
+import { orderNetSales } from "@/components/shared/orderRevenue";
 import { parseLocalDate } from "@/components/shared/periodHelpers";
 
 /**
@@ -179,24 +180,17 @@ export function aggregateFinancials(data, dateRange) {
   // ==================== A) REVENUE ====================
   
   // 1) Etsy Sales - Net Sales (matches Etsy official statement & Reconciliation tab)
-  // Net Sales = Gross Sales (order_total - refunds) - Sales Tax - CO Retail Delivery Fee
+  // Net Sales = Gross Sales (order_total - refunds) - Sales Tax - buyer-paid fees
   // EXCLUDES Square in-person orders (Etsy's Activity Summary never includes them)
-  const etsySalesFromOrders = etsyOnlineOrders.reduce((sum, o) => {
-    const gross = toNumber(o.order_total);
-    const tax = toNumber(o.sales_tax);
-    const expected = toNumber(o.order_value) + toNumber(o.shipping_charged) + tax - toNumber(o.discount_amount);
-    const coFee = Math.max(0, toNumber(o.order_total) - expected - toNumber(o.handling_fee));
-    return sum + gross - tax - coFee;
-  }, 0);
+  // Discount applied exactly once, source-aware (see orderRevenue): API receipts store
+  // order_value post-discount, CSV imports store it pre-discount.
+  const etsySalesFromOrders = etsyOnlineOrders.reduce((sum, o) => sum + orderNetSales(o), 0);
 
   // Square in-person revenue (same formula, separate from Etsy)
-  const squareInPersonRevenue = squareInPersonOrders.reduce((sum, o) => {
-    const gross = toNumber(o.order_total) - toNumber(o.refund_amount);
-    const tax = toNumber(o.sales_tax);
-    const expected = toNumber(o.order_value) + toNumber(o.shipping_charged) + tax - toNumber(o.discount_amount);
-    const coFee = Math.max(0, toNumber(o.order_total) - expected - toNumber(o.handling_fee));
-    return sum + gross - tax - coFee;
-  }, 0);
+  const squareInPersonRevenue = squareInPersonOrders.reduce(
+    (sum, o) => sum + orderNetSales(o) - toNumber(o.refund_amount),
+    0
+  );
   const squareInPersonRefunds = squareInPersonOrders.reduce((sum, o) => sum + toNumber(o.refund_amount), 0);
 
   // Add sales from statement lines (for orders that were excluded due to deduplication)
@@ -212,11 +206,12 @@ export function aggregateFinancials(data, dateRange) {
   const taxCollectedByEtsy = etsyOnlineOrders.reduce((sum, o) =>
     sum + toNumber(o.sales_tax), 0);
 
-  // CO Retail Delivery Fee (government-mandated, excluded from net sales)
-  const coRetailDeliveryFee = etsyOnlineOrders.reduce((sum, o) => {
-    const expected = toNumber(o.order_value) + toNumber(o.shipping_charged) + toNumber(o.sales_tax) - toNumber(o.discount_amount);
-    return sum + Math.max(0, toNumber(o.order_total) - expected - toNumber(o.handling_fee));
-  }, 0);
+  // CO Retail Delivery Fee (government-mandated, excluded from net sales). Only what
+  // Etsy actually charged as a buyer-paid fee — its own "Buyer Fee" statement lines.
+  // Never an arithmetic leftover from an order's other fields.
+  const coRetailDeliveryFee = periodStatementLines
+    .filter(l => String(l.type || "").toLowerCase() === "buyer fee")
+    .reduce((sum, l) => sum + Math.abs(toNumber(l.amount)), 0);
 
   // 3) Total Etsy Sales (gross sales = order_total - refunds, matches Etsy statement)
   const totalEtsySales = etsyOnlineOrders.reduce((sum, o) =>

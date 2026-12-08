@@ -82,7 +82,10 @@ export const orderTotalOf = (order) => {
   if (!order) return 0;
   if (order.order_total != null && order.order_total !== "") return toNumber(order.order_total);
   if (order.adjusted_order_total != null && order.adjusted_order_total !== "") return toNumber(order.adjusted_order_total);
-  return round2(toNumber(order.order_value) + toNumber(order.shipping_charged) + toNumber(order.sales_tax) - toNumber(order.discount_amount));
+  // order_value is post-discount for API receipts, pre-discount for CSV imports
+  // (same rule as feeBase), so the discount is applied exactly once.
+  const discount = order.source === "etsy_api" ? 0 : toNumber(order.discount_amount);
+  return round2(toNumber(order.order_value) + toNumber(order.shipping_charged) + toNumber(order.sales_tax) - discount);
 };
 
 /**

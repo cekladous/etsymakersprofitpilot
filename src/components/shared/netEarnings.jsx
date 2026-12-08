@@ -18,6 +18,7 @@
  */
 
 import { isSquareInPersonOrder, getSquareInPersonFee, getEtsyTransactionRate } from "@/components/shared/channelUtils";
+import { orderRevenueExclTax } from "@/components/shared/orderRevenue";
 
 /**
  * Find the best OrderFee record for an order.
@@ -49,11 +50,8 @@ export function perOrderFees(orderFees) {
 export function calculateNetEarnings(order, orderFees, settings) {
   if (!order) return 0;
 
-  const revenueExclTax =
-    (order.order_value || 0) +
-    (order.shipping_charged || 0) +
-    (order.handling_fee || 0) -
-    (order.discount_amount || 0);
+  // Discount applied exactly once, source-aware (see orderRevenue).
+  const revenueExclTax = orderRevenueExclTax(order);
 
   // Subtract refund amount (if any). When an order is fully refunded/canceled,
   // revenue becomes 0 and only non-refundable fees remain as a loss.

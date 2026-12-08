@@ -146,23 +146,31 @@ async function computeFinancialData(base44, userId, start, end) {
   const squareInPersonOrders = revenueEtsyOrders.filter(o => isSquareInPerson(o));
 
   // ==================== REVENUE ====================
-  // Etsy online sales: order_total - sales_tax - CO retail delivery fee
-  const etsySalesFromOrders = etsyOnlineOrders.reduce((sum, o) => {
-    const gross = toNum(o.order_total);
-    const tax = toNum(o.sales_tax);
-    const expected = toNum(o.order_value) + toNum(o.shipping_charged) + tax - toNum(o.discount_amount);
-    const coFee = Math.max(0, toNum(o.order_total) - expected);
-    return sum + gross - tax - coFee;
-  }, 0);
+  // order_value is post-discount for Etsy API records and pre-discount for CSV
+  // imports (the same rule as shared/etsyFeeMath.ts feeBase), so the shop discount
+  // is applied exactly once. Whatever remains beyond items, shipping, tax, handling
+  // and discount is a genuine buyer-paid fee (e.g. Colorado retail delivery), never
+  // a discount leftover.
+  const orderBuyerFee = (o: any) =>
+    Math.max(
+      0,
+      toNum(o.order_total) -
+        (toNum(o.order_value) +
+          toNum(o.shipping_charged) +
+          toNum(o.sales_tax) -
+          (o.source === "etsy_api" ? 0 : toNum(o.discount_amount))) -
+        toNum(o.handling_fee)
+    );
+  const orderNetSales = (o: any) => toNum(o.order_total) - toNum(o.sales_tax) - orderBuyerFee(o);
+
+  // Etsy online sales: order_total - sales_tax - buyer-paid fee
+  const etsySalesFromOrders = etsyOnlineOrders.reduce((sum, o) => sum + orderNetSales(o), 0);
 
   // Square in-person revenue
-  const squareInPersonRevenue = squareInPersonOrders.reduce((sum, o) => {
-    const gross = toNum(o.order_total) - toNum(o.refund_amount);
-    const tax = toNum(o.sales_tax);
-    const expected = toNum(o.order_value) + toNum(o.shipping_charged) + tax - toNum(o.discount_amount);
-    const coFee = Math.max(0, toNum(o.order_total) - expected);
-    return sum + gross - tax - coFee;
-  }, 0);
+  const squareInPersonRevenue = squareInPersonOrders.reduce(
+    (sum, o) => sum + orderNetSales(o) - toNum(o.refund_amount),
+    0
+  );
 
   // Sales from statement lines not linked to orders
   const etsySalesFromStmtLines = periodStatementLines

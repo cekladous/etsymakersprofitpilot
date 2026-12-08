@@ -49,6 +49,7 @@ import { calculateNetEarnings, calculateTotalNetEarnings, findOrderFee } from "@
 import ChannelBadge from "@/components/orders/ChannelBadge";
 import { isSquareInPersonOrder } from "@/components/shared/channelUtils";
 import { isExcludedEtsyOrder } from "@/components/shared/financialAggregator";
+import { orderNetSales } from "@/components/shared/orderRevenue";
 import OrdersFilterPanel from "@/components/orders/OrdersFilterPanel";
 import { useSearchParams } from "react-router-dom";
 
@@ -388,13 +389,11 @@ export default function Orders() {
 
   // Revenue (excl. tax) = Net Sales, matching Etsy's statement Sales figure.
   // Net Sales = (order_total - refunds) - sales_tax - CO Retail Delivery Fee
-  const totalRevenue = revenueEtsyOrders.reduce((sum, o) => {
-    const gross = (o.order_total || 0) - (o.refund_amount || 0);
-    const tax = (o.sales_tax || 0);
-    const expected = (o.order_value || 0) + (o.shipping_charged || 0) + tax - (o.discount_amount || 0);
-    const coFee = Math.max(0, (o.order_total || 0) - expected - (o.handling_fee || 0));
-    return sum + gross - tax - coFee;
-  }, 0);
+  // Discount applied exactly once, source-aware (see orderRevenue).
+  const totalRevenue = revenueEtsyOrders.reduce(
+    (sum, o) => sum + orderNetSales(o) - (o.refund_amount || 0),
+    0
+  );
 
   // Shipping revenue (kept by seller)
   const totalShipping = revenueEtsyOrders.reduce((sum, o) => sum + (o.shipping_charged || 0), 0);
@@ -536,13 +535,10 @@ export default function Orders() {
   const shopLevelCosts = sumOfOrderProfits - totalNetEarningsCorrected;
 
   // Total Business view: all orders including Square/in-person
-  const totalBusinessRevenue = revenueBusinessOrders.reduce((sum, o) => {
-    const gross = (o.order_total || 0) - (o.refund_amount || 0);
-    const tax = (o.sales_tax || 0);
-    const expected = (o.order_value || 0) + (o.shipping_charged || 0) + tax - (o.discount_amount || 0);
-    const coFee = Math.max(0, (o.order_total || 0) - expected - (o.handling_fee || 0));
-    return sum + gross - tax - coFee;
-  }, 0);
+  const totalBusinessRevenue = revenueBusinessOrders.reduce(
+    (sum, o) => sum + orderNetSales(o) - (o.refund_amount || 0),
+    0
+  );
   const totalBusinessRevenueCorrected = totalBusinessRevenue + refundCorrection + salesTaxCreditFromRefunds;
   const squareOrderCount = filteredOrders.length - etsyOnlyOrders.length;
 

@@ -17,6 +17,7 @@ import { format } from "date-fns";
 import { calculateNetEarnings, perOrderFees } from "@/components/shared/netEarnings";
 import ChannelBadge from "@/components/orders/ChannelBadge";
 import { isSquareInPersonOrder, getSquareInPersonFee, getEtsyTransactionRate } from "@/components/shared/channelUtils";
+import { orderItemsGross, orderSubtotal, orderBuyerFee, orderRevenueExclTax } from "@/components/shared/orderRevenue";
 
 export default function OrderDetailSheet({ order, orderFees, settings, open, onOpenChange }) {
   const queryClient = useQueryClient();
@@ -64,16 +65,14 @@ export default function OrderDetailSheet({ order, orderFees, settings, open, onO
     (order.order_total || 0) - (order.square_payment_amount || 0) - (order.square_adjustment_amount || 0)
   );
 
-  // Net Earnings = (order_value + shipping_charged - discount_amount) - per_order_fees
+  // Net Earnings = (items + shipping - discount) - per_order_fees
   // Per-order fees = transaction + processing - share_save_credit (matches Etsy's "You earned")
   // Shop-level costs (listing, ads, shipping labels) are NOT shown per-order.
   // Sales tax is NOT part of net earnings (collected for buyer, remitted by Etsy)
-  const revenueExclTax =
-    (order.order_value || 0) +
-    (order.shipping_charged || 0) -
-    (order.discount_amount || 0);
+  // The discount is applied exactly once, source-aware (see orderRevenue).
+  const revenueExclTax = orderRevenueExclTax(order);
 
-  const totalBuyerPaid = revenueExclTax + (order.sales_tax || 0);
+  const totalBuyerPaid = orderSubtotal(order) + (order.sales_tax || 0) + orderBuyerFee(order);
 
   const shareSaveCredit = orderFees?.share_save_credit || 0;
 
@@ -268,18 +267,13 @@ export default function OrderDetailSheet({ order, orderFees, settings, open, onO
                 <div className="flex justify-between items-center mb-3">
                   <span className="font-semibold text-stone-900">Buyer paid</span>
                   <span className="font-semibold text-stone-900">
-                    {formatCurrency(
-                      (order.order_value || 0) +
-                      (order.shipping_charged || 0) -
-                      (order.discount_amount || 0) +
-                      (order.sales_tax || 0)
-                    )}
+                    {formatCurrency(totalBuyerPaid)}
                   </span>
                 </div>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between text-stone-600">
                     <span>Item(s) price</span>
-                    <span>{formatCurrency(order.order_value || 0)}</span>
+                    <span>{formatCurrency(orderItemsGross(order))}</span>
                   </div>
                   {(order.shipping_charged || 0) > 0 && (
                     <div className="flex justify-between text-stone-600">
@@ -295,11 +289,11 @@ export default function OrderDetailSheet({ order, orderFees, settings, open, onO
                   )}
                   <div className="flex justify-between text-stone-600 pt-1 border-t border-stone-100">
                     <span>Subtotal</span>
-                    <span>{formatCurrency((order.order_value || 0) + (order.shipping_charged || 0) - (order.discount_amount || 0))}</span>
+                    <span>{formatCurrency(orderSubtotal(order))}</span>
                   </div>
                   <div className="flex justify-between text-stone-600">
                     <span>Total before tax</span>
-                    <span>{formatCurrency((order.order_value || 0) + (order.shipping_charged || 0) - (order.discount_amount || 0))}</span>
+                    <span>{formatCurrency(orderSubtotal(order))}</span>
                   </div>
                   <div className="flex justify-between text-stone-600">
                     <span>Tax paid by buyer</span>
