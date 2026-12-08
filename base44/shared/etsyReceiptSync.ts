@@ -83,6 +83,28 @@ function isSquarePosOrder(order) {
 }
 
 /**
+ * Etsy's own shipping facts for one receipt: the earliest expected ship-by date
+ * across its items, and the date Etsy reports it shipped (absent while open).
+ * These two fields are the only source for the Home page's shipping work, so
+ * they are re-read on every sync rather than inferred from order status.
+ */
+export function shipFields(receipt, transactions) {
+  const txns = Array.isArray(transactions) ? transactions : [];
+  const shipByEpochs = txns.map((t) => num(t.expected_ship_date)).filter((v) => v > 0);
+  const shippedEpochs = txns.map((t) => num(t.shipped_timestamp)).filter((v) => v > 0);
+  const fields: Record<string, string> = {};
+  if (shipByEpochs.length) fields.ship_by_date = epochToDate(Math.min(...shipByEpochs));
+  if (shippedEpochs.length) {
+    fields.shipped_at = epochToDate(Math.min(...shippedEpochs));
+  } else if (receipt?.is_shipped) {
+    fields.shipped_at = epochToDate(
+      receipt.updated_timestamp || receipt.update_timestamp || receipt.created_timestamp
+    );
+  }
+  return fields;
+}
+
+/**
  * Map one Etsy receipt (+ its transactions and payment records) to EtsyOrder fields.
  */
 export function buildOrder(receipt, transactions, payments, userId) {
@@ -129,6 +151,7 @@ export function buildOrder(receipt, transactions, payments, userId) {
     card_processing_fees: actualProcessingFees(payments),
     currency: receipt.currency_code || "USD",
     status: receipt.status || "",
+    ...shipFields(receipt, txns),
     source: "etsy_api",
     statement_line_uid: `etsy_receipt_${receiptId}`,
   };

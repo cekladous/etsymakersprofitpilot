@@ -58,6 +58,9 @@ export default function Orders() {
   const { canExportCSV, canViewReconciliation, planConfig } = useFeatureAccess();
   const urlParams = new URLSearchParams(window.location.search);
   const customerFilter = urlParams.get("customer");
+  // Home-page cards link here with a preset: unshipped work, or orders carrying
+  // an unpaid balance derived from the Square payments linked to them.
+  const quickFilter = urlParams.get("filter");
   const tabParam = urlParams.get("tab");
   const initialTab = tabParam === "fees" ? "fees_deposits" : tabParam || "orders";
   
@@ -368,12 +371,20 @@ export default function Orders() {
       if (customerFilter) {
         matchesCustomer = order.buyer_full_name === customerFilter;
       }
+
+      let matchesQuick = true;
+      if (quickFilter === "unshipped") {
+        matchesQuick = order.source === "etsy_api" && !order.shipped_at && !order.date_shipped;
+      } else if (quickFilter === "owed") {
+        const paid = (order.square_payment_amount || 0) + (order.square_adjustment_amount || 0);
+        matchesQuick = !!order.square_payment_id && (order.order_total || 0) - paid > 0.01;
+      }
       
       return matchesOrderNumber && matchesBuyer && matchesDateFrom && matchesDateTo &&
              matchesItemMin && matchesItemMax && matchesFeesMin && matchesFeesMax &&
-             matchesProfitMin && matchesProfitMax && matchesStatus && matchesDate && matchesCustomer;
+             matchesProfitMin && matchesProfitMax && matchesStatus && matchesDate && matchesCustomer && matchesQuick;
     });
-  }, [etsyOrders, columnFilters, dateRange, customerFilter, orderFees, settings]);
+  }, [etsyOrders, columnFilters, dateRange, customerFilter, quickFilter, orderFees, settings]);
 
   // Etsy-only orders: excludes Square/in-person orders (which Etsy's Activity
   // Summary never includes). Used for all Etsy-only KPIs. Square orders remain

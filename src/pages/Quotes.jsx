@@ -32,7 +32,9 @@ export default function QuotesPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const navigate = useNavigate();
-  const [quoteFilter, setQuoteFilter] = useState("active");
+  const [quoteFilter, setQuoteFilter] = useState(() =>
+    new URLSearchParams(window.location.search).get("filter") === "sent" ? "waiting" : "active"
+  );
 
   const { data: quotes = [] } = useQuery({
     queryKey: ["quotes", user?.id],
@@ -155,6 +157,7 @@ const deleteMutation = useMutation({ mutationFn: async (quote) => { const qid = 
 
   const visibleQuotes = quotes.filter((q) => {
     const isConverted = q.status === "Invoiced" || q.status === "Paid";
+    if (quoteFilter === "waiting") return q.status === "Sent" && !q.converted_to_order_id;
     if (quoteFilter === "converted") return isConverted;
     if (quoteFilter === "active") return !isConverted;
     return true;
@@ -275,7 +278,7 @@ const deleteMutation = useMutation({ mutationFn: async (quote) => { const qid = 
       </PageHeader>
 
       <div className="flex items-center gap-2 mb-4">
-        {["active", "converted", "all"].map((f) => (
+        {["active", "waiting", "converted", "all"].map((f) => (
           <Button
             key={f}
             size="sm"
@@ -283,7 +286,7 @@ const deleteMutation = useMutation({ mutationFn: async (quote) => { const qid = 
             onClick={() => setQuoteFilter(f)}
             className={quoteFilter === f ? "bg-emerald-600 hover:bg-emerald-700 text-white" : ""}
           >
-            {f === "active" ? "Active" : f === "converted" ? "Converted" : "All"}
+            {f === "active" ? "Active" : f === "waiting" ? "Waiting on customer" : f === "converted" ? "Converted" : "All"}
           </Button>
         ))}
       </div>

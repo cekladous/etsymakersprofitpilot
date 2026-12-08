@@ -6,6 +6,7 @@ import {
   buildFees,
   netForOrder,
   fetchReceiptExtras,
+  shipFields,
   buildOrderIndex,
   buildFeeIndex,
   upsertReceipt,
@@ -132,17 +133,32 @@ async function importForConnection(base44, conn, keystring) {
           const key = String(r.receipt_id || r.order_id || "");
           if (!key) return null;
           const already = orderIndex.get(`r:${key}`) || orderIndex.get(`o:${key}`);
-          if (already && already.source === "etsy_api") return null; // already imported
+          if (already && already.source === "etsy_api") {
+            // Already imported: refresh Etsy's shipping facts only, so the Home
+            // page's "orders to ship" follows real shipments without re-importing.
+            const ship = shipFields(r, Array.isArray(r.transactions) ? r.transactions : []);
+            const fields: Record<string, string> = {};
+            if (ship.ship_by_date) fields.ship_by_date = ship.ship_by_date;
+            if (ship.shipped_at) fields.shipped_at = ship.shipped_at;
+            if (!Object.keys(fields).length) return null;
+            const unchanged = Object.entries(fields).every(([k, v]) => v === (already[k] || ""));
+            return unchanged ? null : { order: null, fees: null, shipUpdate: { id: already.id, fields } };
+          }
           const extras = await fetchReceiptExtras(conn.access_token, shopId, r.receipt_id);
           const order = buildOrder(r, extras.transactions, extras.payments, userId);
           const fees = buildFees(order, settings, extras.actualFee);
           order.order_net = netForOrder(order, fees);
-          return { order, fees };
+          return { order, fees, shipUpdate: null };
         })
       );
 
       for (const item of prepared) {
         if (!item) continue;
+        if (item.shipUpdate) {
+          await base44.asServiceRole.entities.EtsyOrder.update(item.shipUpdate.id, item.shipUpdate.fields);
+          continue;
+        }
+        if (!item.order) continue;
         const res = await upsertReceipt(base44, {
           userId,
           order: item.order,

@@ -27,7 +27,9 @@ export default function Inventory() {
   const [editingPurchase, setEditingPurchase] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
   const [search, setSearch] = useState("");
-  const [stockFilter, setStockFilter] = useState("all");
+  const [stockFilter, setStockFilter] = useState(() =>
+    new URLSearchParams(window.location.search).get("filter") === "low" ? "low" : "all"
+  );
   const [showImport, setShowImport] = useState(false);
   const [allocatingPurchase, setAllocatingPurchase] = useState(null);
   const [expenseMatches, setExpenseMatches] = useState({});

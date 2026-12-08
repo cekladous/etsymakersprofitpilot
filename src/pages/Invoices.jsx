@@ -41,6 +41,14 @@ export default function InvoicesPage() {
     queryFn: () => base44.entities.Invoice.filter({ owner_user_id: user.id }, "-created_date"),
   });
 
+  // Home page links here with ?filter=unpaid. The balance is derived from total
+  // minus amount paid, never read from the stored balance_due copy.
+  const showUnpaid = new URLSearchParams(window.location.search).get("filter") === "unpaid";
+  const invoiceBalanceOf = (inv) => Math.round(((inv.total || 0) - (inv.amount_paid || 0)) * 100) / 100;
+  const invoicesForTable = showUnpaid
+    ? invoices.filter((inv) => inv.status !== "Cancelled" && invoiceBalanceOf(inv) > 0.01)
+    : invoices;
+
   const { data: acceptedQuotes = [] } = useQuery({
     queryKey: ["accepted-quotes", user?.id],
     enabled: !!user,
@@ -297,7 +305,8 @@ export default function InvoicesPage() {
       key: "payment_status",
       header: "Payment",
       render: (inv) => {
-        const paymentStatus = inv.balance_due <= 0 ? "Paid" : inv.amount_paid > 0 ? "Partial" : "Unpaid";
+        const balance = invoiceBalanceOf(inv);
+        const paymentStatus = balance <= 0.01 ? "Paid" : inv.amount_paid > 0 ? "Partial" : "Unpaid";
         const config = paymentStatusConfig[paymentStatus] || {};
         return (
           <Badge variant="outline" className={config.className}>
@@ -316,11 +325,14 @@ export default function InvoicesPage() {
     {
       key: "balance_due",
       header: "Balance Due",
-      render: (inv) => (
-        <span className={inv.balance_due > 0 ? "font-medium text-rose-600" : "text-stone-500"}>
-          ${(inv.balance_due || 0).toFixed(2)}
-        </span>
-      ),
+      render: (inv) => {
+        const balance = invoiceBalanceOf(inv);
+        return (
+          <span className={balance > 0.01 ? "font-medium text-rose-600" : "text-stone-500"}>
+            ${balance.toFixed(2)}
+          </span>
+        );
+      },
     },
     {
       key: "invoice_date",
@@ -442,7 +454,7 @@ export default function InvoicesPage() {
               </p>
             </div>
           ) : (
-            <DataTable data={invoices} columns={columns} />
+            <DataTable data={invoicesForTable} columns={columns} />
           )}
         </CardContent>
       </Card>
