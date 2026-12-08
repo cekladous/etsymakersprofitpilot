@@ -305,7 +305,7 @@ export default function EtsySoldOrdersImport({ open, onOpenChange, embedded = fa
         <DialogHeader>
           <DialogTitle>Import Etsy Sold Orders Report</DialogTitle>
           <DialogDescription>
-            Upload your Etsy Sold Orders CSV to populate buyer names, addresses, and item details. Go to Etsy → Options → Orders, then click Orders, select the month and download the CSV file.
+            Optional: adds item details and shipping addresses to orders that came from a monthly statement. Buyer names already fill in automatically from your connected Etsy shop.
           </DialogDescription>
         </DialogHeader>
 
@@ -406,7 +406,7 @@ export default function EtsySoldOrdersImport({ open, onOpenChange, embedded = fa
         <DialogHeader className="flex-shrink-0">
           <DialogTitle>Import Etsy Sold Orders Report</DialogTitle>
           <DialogDescription>
-            Upload your Etsy Sold Orders CSV to populate buyer names, addresses, and item details. Go to Etsy → Options → Orders, then click Orders, select the month and download the CSV file.
+            Optional: adds item details and shipping addresses to orders that came from a monthly statement. Buyer names already fill in automatically from your connected Etsy shop.
           </DialogDescription>
         </DialogHeader>
 

@@ -1537,16 +1537,11 @@ export default function Orders() {
                 <Info className="w-4 h-4 text-amber-600" />
               </div>
               <div className="text-sm text-amber-900">
-                <p className="font-semibold mb-1">Buyer & item details not available</p>
+                <p className="font-semibold mb-1">Naming these buyers</p>
                 <p className="text-amber-800 leading-relaxed">
-                  The Etsy Monthly Statement doesn't include buyer names or item counts. Upload the optional{" "}
-                  <button
-                    onClick={() => setImportDialogOpen(true)}
-                    className="font-semibold text-amber-700 underline hover:text-amber-900"
-                  >
-                    Sold Orders Report
-                  </button>{" "}
-                  to populate buyer names and item counts for these orders.
+                  The Etsy Monthly Statement carries no buyer names, so they are filled in automatically from your
+                  connected Etsy shop on the next hourly sync. Any order still blank after that has no receipt name
+                  on Etsy's side.
                 </p>
               </div>
             </div>

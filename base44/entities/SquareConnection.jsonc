@@ -45,6 +45,10 @@
       "type": "string",
       "description": "Random nonce used to verify the OAuth callback belongs to this user"
     },
+    "oauth_redirect_uri": {
+      "type": "string",
+      "description": "Exact redirect_uri sent to Square when this OAuth flow started. Square requires the token exchange to repeat it character for character."
+    },
     "connected_at": {
       "type": "string",
       "format": "date-time",

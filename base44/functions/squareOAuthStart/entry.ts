@@ -1,5 +1,6 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.40";
 import { secrets } from "base44:runtime";
+import { squareRedirectUri } from "../../shared/squareOauth.ts";
 
 const SQUARE_API = "https://connect.squareup.com";
 
@@ -39,6 +40,10 @@ export default async function (req) {
     // Create a pending connection with a random state nonce so the callback
     // can verify the redirect belongs to this user.
     const state = crypto.randomUUID();
+    // Resolved from this request, not hardcoded: Square rejects a redirect_uri that
+    // is not registered on the Square application exactly. The same string is saved
+    // on the pending row and repeated at token exchange.
+    const redirectUri = squareRedirectUri(req);
     const pending = await base44.asServiceRole.entities.SquareConnection.filter({
       owner_user_id: user.id,
       status: "pending",
@@ -50,6 +55,7 @@ export default async function (req) {
       owner_user_id: user.id,
       status: "pending",
       oauth_state: state,
+      oauth_redirect_uri: redirectUri,
     });
 
     // Payment sync needs the read scopes for payments/orders/invoices/customers;
@@ -72,12 +78,11 @@ export default async function (req) {
     // OAuth redirects back to a frontend page (not the function endpoint
     // directly), because Base44 function URLs reject unauthenticated browser
     // GET redirects. The page invokes squareOAuthCallback via the SDK.
-    const redirectUri = "https://etsymakersprofitpilot.base44.app/SquareCallback";
     const url =
       `${SQUARE_API}/oauth2/authorize?client_id=${clientId}` +
       `&scope=${scope}&session=false&state=${state}&redirect_uri=${encodeURIComponent(redirectUri)}`;
 
-    return Response.json({ url });
+    return Response.json({ url, redirect_uri: redirectUri });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

@@ -3,6 +3,35 @@ import { secrets } from "base44:runtime";
 export const SQUARE_API = "https://connect.squareup.com";
 export const SQUARE_VERSION = "2024-08-21";
 
+// Square rejects any redirect_uri that is not registered on the Square
+// application character for character, so the value is never hardcoded to a
+// host the app may have moved away from: it is resolved from the request that
+// starts the flow and stored on the pending connection, then reused verbatim at
+// token exchange.
+export const PUBLISHED_APP_ORIGIN = "https://makersprofitpilot.base44.app";
+export const SQUARE_REDIRECT_PATH = "/SquareCallback";
+
+export function resolveAppOrigin(req) {
+  const raw = req?.headers?.get?.("origin") || req?.headers?.get?.("referer") || "";
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.toLowerCase();
+    // Preview and local hosts are not the published app, and Square only has the
+    // production URL registered.
+    const isPreview = host === "localhost" || host === "127.0.0.1"
+      || host === "app.base44.com" || host.endsWith(".base44.com");
+    if (u.protocol === "https:" && !isPreview) return u.origin;
+  } catch {
+    // No usable Origin/Referer header — fall through to the published app.
+  }
+  return PUBLISHED_APP_ORIGIN;
+}
+
+/** The redirect_uri this app sends to Square for the given request. */
+export function squareRedirectUri(req) {
+  return `${resolveAppOrigin(req)}${SQUARE_REDIRECT_PATH}`;
+}
+
 export async function squareFetch(token, path, options = {}) {
   const res = await fetch(`${SQUARE_API}${path}`, {
     ...options,

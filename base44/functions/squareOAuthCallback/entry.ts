@@ -1,5 +1,6 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.40";
 import { secrets } from "base44:runtime";
+import { squareRedirectUri } from "../../shared/squareOauth.ts";
 
 const SQUARE_API = "https://connect.squareup.com";
 
@@ -48,6 +49,10 @@ export default async function (req) {
     const clientId = secrets.get("SQUARE_OAUTH_CLIENT_ID");
     const clientSecret = secrets.get("SQUARE_OAUTH_CLIENT_SECRET");
 
+    // Square requires this to be identical to the value sent to /oauth2/authorize.
+    // The pending row carries that exact string; older rows fall back to resolving it.
+    const redirectUri = conn.oauth_redirect_uri || squareRedirectUri(req);
+
     const tokenRes = await fetch(`${SQUARE_API}/oauth2/token`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -56,7 +61,7 @@ export default async function (req) {
         client_secret: clientSecret,
         code,
         grant_type: "authorization_code",
-        redirect_uri: "https://etsymakersprofitpilot.base44.app/SquareCallback",
+        redirect_uri: redirectUri,
       }),
     });
     const tok = await tokenRes.json();
@@ -69,6 +74,7 @@ export default async function (req) {
         square_error: tok.error || null,
         square_message: tok.error_description || tok.message || null,
         square_response: tok,
+        redirect_uri: redirectUri,
         http_status: tokenRes.status,
       }, { status: 200 });
     }

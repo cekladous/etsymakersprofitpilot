@@ -11,6 +11,7 @@ import UnifiedEtsyStatementImport from "./UnifiedEtsyStatementImport";
 import EtsySoldOrdersImport from "./EtsySoldOrdersImport";
 import EtsyPaymentDepositsImport from "./EtsyPaymentDepositsImport";
 import EtsyPaymentAccountImport from "./EtsyPaymentAccountImport";
+import EtsyImportTabHelp from "./EtsyImportTabHelp";
 import UpgradeCTA from "@/components/subscriptions/UpgradeCTA";
 import { useFeatureAccess } from "@/components/shared/useFeatureAccess";
 
@@ -54,7 +55,17 @@ export default function UnifiedEtsyImportHub({ open, onOpenChange }) {
               <TabsTrigger value="payment_account">Payment Account</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="statement" className="mt-4">
+            <TabsContent value="statement" className="mt-4 space-y-4">
+              <EtsyImportTabHelp
+                title="Get your Monthly Statement:"
+                steps={[
+                  <>In Etsy, go to <strong>Shop Manager → Finances → Monthly statements</strong>.</>,
+                  <>Select <strong>View all monthly statements</strong>, then the year and month you need.</>,
+                  <>Select <strong>Generate CSV</strong> — Etsy emails you the file when it's ready.</>,
+                  <>Open that email, select <strong>Download CSV</strong>, then upload the file here.</>,
+                ]}
+                note="One statement covers the whole month: orders, fees, ads and deposits."
+              />
               <UnifiedEtsyStatementImport
                 open={true}
                 onOpenChange={() => {}}
@@ -62,7 +73,17 @@ export default function UnifiedEtsyImportHub({ open, onOpenChange }) {
               />
             </TabsContent>
 
-            <TabsContent value="orders" className="mt-4">
+            <TabsContent value="orders" className="mt-4 space-y-4">
+              <EtsyImportTabHelp
+                title="Get your Sold Orders Report:"
+                steps={[
+                  <>In Etsy, go to <strong>Shop Manager → Settings → Options</strong>.</>,
+                  <>Open <strong>Download data</strong> and find the <strong>Orders</strong> section.</>,
+                  <>Choose the month or date range, then select <strong>Download CSV</strong>.</>,
+                  <>Upload that file here.</>,
+                ]}
+                note="Optional: buyer names now fill in automatically from your connected Etsy shop, so this report is only needed for item details and shipping addresses."
+              />
           {isFree ? (
             <UpgradeCTA inline feature="pro_reports" currentPlan="Free" />
           ) : (
@@ -70,7 +91,16 @@ export default function UnifiedEtsyImportHub({ open, onOpenChange }) {
           )}
             </TabsContent>
 
-            <TabsContent value="deposits" className="mt-4">
+            <TabsContent value="deposits" className="mt-4 space-y-4">
+              <EtsyImportTabHelp
+                title="Get your deposit history:"
+                steps={[
+                  <>In Etsy, go to <strong>Shop Manager → Finances → Payment account</strong>.</>,
+                  <>Choose the date range you need (Etsy keeps the last 60 days available there).</>,
+                  <>Select <strong>Download CSV</strong> and upload it here.</>,
+                ]}
+                note="The file needs Date, Amount, Currency and Type columns. Deposits older than 60 days are already covered by your Monthly Statement CSV."
+              />
           {isFree ? (
             <UpgradeCTA inline feature="pro_reports" currentPlan="Free" />
           ) : (
@@ -78,7 +108,16 @@ export default function UnifiedEtsyImportHub({ open, onOpenChange }) {
           )}
             </TabsContent>
 
-            <TabsContent value="payment_account" className="mt-4">
+            <TabsContent value="payment_account" className="mt-4 space-y-4">
+              <EtsyImportTabHelp
+                title="Get your Payment Account CSV:"
+                steps={[
+                  <>In Etsy, go to <strong>Shop Manager → Finances → Payment account</strong>.</>,
+                  <>Choose the date range (Etsy shows the last 60 days), then select <strong>Download CSV</strong>.</>,
+                  <>Upload that file here.</>,
+                ]}
+                note="This refines refunds and sales channel per order. Anything older than 60 days comes from the Monthly Statement CSV instead."
+              />
           {isFree ? (
             <UpgradeCTA inline feature="pro_reports" currentPlan="Free" />
           ) : (

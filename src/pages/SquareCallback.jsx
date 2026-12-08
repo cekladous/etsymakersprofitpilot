@@ -36,6 +36,7 @@ export default function SquareCallback() {
             data.error,
             data.square_message && `Square: ${data.square_message}`,
             data.square_error && `(${data.square_error})`,
+            data.redirect_uri && `Redirect URL sent: ${data.redirect_uri}`,
           ].filter(Boolean).join(" ");
           navigate(`/Settings?square_error=${encodeURIComponent(detail)}`, { replace: true });
           return;

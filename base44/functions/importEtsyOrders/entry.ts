@@ -13,6 +13,7 @@ import {
 } from "../../shared/etsyReceiptSync.ts";
 import { getEntitlements } from "../../shared/subscriptionGuard.ts";
 import { syncLedgerForConnection } from "../../shared/etsyLedgerSync.ts";
+import { backfillBuyerNames } from "../../shared/etsyBuyerNames.ts";
 
 // Load the seller's fee Settings (one record per user keyed by setting_key).
 async function loadSettings(base44, userId) {
@@ -161,12 +162,21 @@ async function importForConnection(base44, conn, keystring) {
 
   await recomputeDailyDeposits(base44, userId);
 
+  // Statement-imported orders carry no buyer name; the receipts do. Naming them
+  // here keeps it automatic, and costs nothing once every order has a name.
+  let buyerNames = null;
+  try {
+    buyerNames = await backfillBuyerNames(base44, conn, { maxPages: 10 });
+  } catch (err) {
+    buyerNames = { error: err.message };
+  }
+
   await base44.asServiceRole.entities.EtsyConnection.update(conn.id, {
     last_sync_at: new Date().toISOString(),
     last_imported_count: imported,
     last_error: "",
   });
-  return { imported };
+  return { imported, buyer_names: buyerNames };
 }
 
 export default async function (req) {
