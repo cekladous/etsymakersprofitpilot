@@ -17,6 +17,7 @@ import { format } from "date-fns";
 import { calculateNetEarnings, perOrderFees } from "@/components/shared/netEarnings";
 import ChannelBadge from "@/components/orders/ChannelBadge";
 import { isSquareInPersonOrder, getSquareInPersonFee, getEtsyTransactionRate } from "@/components/shared/channelUtils";
+import { orderPayment, isFulfilled, PAYMENT_BADGE } from "@/components/shared/paymentStatus";
 import { orderItemsGross, orderSubtotal, orderBuyerFee, orderRevenueExclTax } from "@/components/shared/orderRevenue";
 
 export default function OrderDetailSheet({ order, orderFees, settings, open, onOpenChange }) {
@@ -103,7 +104,12 @@ export default function OrderDetailSheet({ order, orderFees, settings, open, onO
         <SheetHeader>
           <SheetTitle className="flex items-center gap-3 flex-wrap">
             <span>Order #{order.order_id}</span>
-            <Badge variant="outline">{order.status || "completed"}</Badge>
+            <Badge variant="outline" className={PAYMENT_BADGE[orderPayment(order).status]}>
+              {orderPayment(order).status}
+            </Badge>
+            <Badge variant="outline" className={isFulfilled(order) ? "bg-blue-100 text-blue-700" : "bg-stone-100 text-stone-600"}>
+              {isFulfilled(order) ? "Shipped" : "Not shipped"}
+            </Badge>
             <ChannelBadge order={order} />
           </SheetTitle>
         </SheetHeader>

@@ -151,20 +151,19 @@ export default function OrdersFilterPanel({ filters, onChange, onClear }) {
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-medium text-stone-500">Status</label>
+          <label className="text-xs font-medium text-stone-500">Payment</label>
           <Select
             value={filters.status || "all"}
             onValueChange={(v) => update("status", v === "all" ? "" : v)}
           >
             <SelectTrigger className="h-8 text-sm">
-              <SelectValue placeholder="All Status" />
+              <SelectValue placeholder="Any payment" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Status</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
-              <SelectItem value="shipped">Shipped</SelectItem>
-              <SelectItem value="in_production">In Production</SelectItem>
-              <SelectItem value="Canceled">Canceled</SelectItem>
+              <SelectItem value="all">Any payment</SelectItem>
+              <SelectItem value="Paid">Paid</SelectItem>
+              <SelectItem value="Partially Paid">Partially Paid</SelectItem>
+              <SelectItem value="Unpaid">Unpaid</SelectItem>
             </SelectContent>
           </Select>
         </div>

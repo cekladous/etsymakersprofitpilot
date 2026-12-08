@@ -27,6 +27,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Upload, Search, Download, ShoppingBag, DollarSign, CreditCard, Trash2, Calendar, Info, Loader2, Plus, Copy } from "lucide-react";
+import { orderPayment, isFulfilled, isCanceledOrder, PAYMENT_BADGE } from "@/components/shared/paymentStatus";
 import { format, startOfMonth, endOfMonth, startOfYear, endOfYear, startOfQuarter, endOfQuarter, subMonths, parse } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -354,11 +355,7 @@ export default function Orders() {
       
       let matchesStatus = true;
       if (columnFilters.status) {
-        const refund = order.refund_amount || 0;
-        const preTaxTotal = (order.order_total || 0) - (order.sales_tax || 0);
-        const isCanceled = refund > 0 && refund >= preTaxTotal - 0.01;
-        const status = isCanceled ? "Canceled" : (order.status || "completed");
-        matchesStatus = status === columnFilters.status;
+        matchesStatus = orderPayment(order).status === columnFilters.status;
       }
       
       let matchesDate = true;
@@ -376,8 +373,7 @@ export default function Orders() {
       if (quickFilter === "unshipped") {
         matchesQuick = order.source === "etsy_api" && !order.shipped_at && !order.date_shipped;
       } else if (quickFilter === "owed") {
-        const paid = (order.square_payment_amount || 0) + (order.square_adjustment_amount || 0);
-        matchesQuick = !!order.square_payment_id && (order.order_total || 0) - paid > 0.01;
+        matchesQuick = orderPayment(order).outstanding > 0.01;
       }
       
       return matchesOrderNumber && matchesBuyer && matchesDateFrom && matchesDateTo &&
@@ -1069,34 +1065,44 @@ export default function Orders() {
       },
     },
     {
-      header: "Status",
-      sortValue: (row) => {
-        const refund = row.refund_amount || 0;
-        const preTaxTotal = (row.order_total || 0) - (row.sales_tax || 0);
-        const isCanceled = refund > 0 && refund >= preTaxTotal - 0.01;
-        return isCanceled ? "Canceled" : (row.status || "completed");
-      },
+      header: "Payment",
+      sortValue: (row) => orderPayment(row).status,
       render: (row) => {
-        // Detect fully refunded/canceled orders: refund covers the pre-tax sale amount
-        const refund = row.refund_amount || 0;
-        const preTaxTotal = (row.order_total || 0) - (row.sales_tax || 0);
-        const isCanceled = refund > 0 && refund >= preTaxTotal - 0.01;
-        const status = isCanceled ? "Canceled" : (row.status || "completed");
+        const payment = orderPayment(row);
         return (
-          <div className="flex items-center gap-1.5">
-            <span className={`text-xs font-medium px-2 py-1 rounded-full ${
-              status === "Canceled" ? "bg-rose-100 text-rose-700" :
-              status === "shipped" ? "bg-blue-100 text-blue-700" :
-              status === "completed" ? "bg-emerald-100 text-emerald-700" :
-              status === "in_production" ? "bg-amber-100 text-amber-700" :
-              "bg-stone-100 text-stone-600"
-            }`}>
-              {status}
-            </span>
-            <ChannelBadge order={row} />
+          <div className="flex flex-col items-start gap-1">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className={`text-xs font-medium px-2 py-1 rounded-full ${PAYMENT_BADGE[payment.status]}`}>
+                {payment.status}
+              </span>
+              {isCanceledOrder(row) && (
+                <span className="text-xs font-medium px-2 py-1 rounded-full bg-rose-100 text-rose-700">
+                  Canceled
+                </span>
+              )}
+              <ChannelBadge order={row} />
+            </div>
+            {payment.outstanding > 0.01 && (
+              <span className="text-xs font-medium text-amber-700">
+                {formatCurrency(payment.outstanding)} still due
+              </span>
+            )}
           </div>
         );
       },
+    },
+    {
+      header: "Fulfilment",
+      sortValue: (row) => (isFulfilled(row) ? "Shipped" : "Not shipped"),
+      render: (row) => (
+        <span
+          className={`text-xs font-medium px-2 py-1 rounded-full ${
+            isFulfilled(row) ? "bg-blue-100 text-blue-700" : "bg-stone-100 text-stone-600"
+          }`}
+        >
+          {isFulfilled(row) ? "Shipped" : "Not shipped"}
+        </span>
+      ),
     },
   ];
 

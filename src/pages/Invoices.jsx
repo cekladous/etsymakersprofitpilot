@@ -14,7 +14,7 @@ import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
 
 const paymentStatusConfig = {
   Unpaid: { className: "bg-amber-100 text-amber-700 border-amber-200" },
-  Partial: { className: "bg-blue-100 text-blue-700 border-blue-200" },
+  "Partially Paid": { className: "bg-blue-100 text-blue-700 border-blue-200" },
   Paid: { className: "bg-emerald-100 text-emerald-700 border-emerald-200" },
 };
 
@@ -306,7 +306,7 @@ export default function InvoicesPage() {
       header: "Payment",
       render: (inv) => {
         const balance = invoiceBalanceOf(inv);
-        const paymentStatus = balance <= 0.01 ? "Paid" : inv.amount_paid > 0 ? "Partial" : "Unpaid";
+        const paymentStatus = balance <= 0.01 ? "Paid" : inv.amount_paid > 0 ? "Partially Paid" : "Unpaid";
         const config = paymentStatusConfig[paymentStatus] || {};
         return (
           <Badge variant="outline" className={config.className}>
