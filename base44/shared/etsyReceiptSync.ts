@@ -58,6 +58,30 @@ export function actualProcessingFees(payments) {
   return round((payments || []).reduce((sum, p) => sum + money(p?.amount_fees), 0));
 }
 
+// Etsy charges an in-person Square POS sale a flat $0.20 "Square transaction fee"
+// instead of the 6.5% transaction fee plus 3% + $0.25 processing.
+export const SQUARE_POS_FLAT_FEE = 0.2;
+
+/**
+ * Detect an in-person Square POS sale on an Etsy v3 receipt.
+ *
+ * The v3 receipt carries no is_in_person / channel / sale_channel field, and
+ * receipt_type is 0 (Etsy.com) for these sales too. The marker is payment_method
+ * "other": the buyer did not pay through Etsy Payments, so Square collected the
+ * money and Etsy holds no payment record for the receipt at all. Verified against
+ * live receipts whose Sold Orders Report rows read inperson_square_card /
+ * inperson_square_other, and whose statement charge is the flat $0.20.
+ */
+export function isSquarePosReceipt(receipt) {
+  return String(receipt?.payment_method || "").toLowerCase() === "other";
+}
+
+/** Same detection on an already-mapped order (the channel fields buildOrder writes). */
+function isSquarePosOrder(order) {
+  const channel = `${order?.order_type || ""} ${order?.payment_type || ""}`.toLowerCase();
+  return channel.includes("inperson") || channel.includes("square");
+}
+
 /**
  * Map one Etsy receipt (+ its transactions and payment records) to EtsyOrder fields.
  */
@@ -89,6 +113,11 @@ export function buildOrder(receipt, transactions, payments, userId) {
     last_name: "",
     number_of_items: itemCount,
     payment_method: receipt.payment_method || "etsy",
+    // Channel parity with the CSV import: the Orders page badges an order
+    // "In-Person (Square)" from these two fields, so the API path sets the same
+    // marker. The API does not reveal the tender (card vs cash), so the value is
+    // the neutral inperson_square rather than inperson_square_card.
+    ...(isSquarePosReceipt(receipt) ? { order_type: "inperson_square", payment_type: "square" } : {}),
     sku: [...new Set(skus)].join("; "),
     product_name: [...new Set(titles)].join("; "),
     order_value: round(itemTotal),
@@ -117,6 +146,26 @@ export function buildOrder(receipt, transactions, payments, userId) {
  * etsyFeeMath.ts, shared with etsyFees.estimateOrderFees.
  */
 export function buildFees(order, settings, actualPaymentFee = 0) {
+  // In-person Square POS sale: one flat $0.20 Square transaction fee — no
+  // percentage transaction fee, no processing fee, no listing renewal. Booked
+  // exactly as the Sold Orders Report import already books these orders.
+  if (isSquarePosOrder(order)) {
+    return {
+      listing_fees: 0,
+      transaction_fees: SQUARE_POS_FLAT_FEE,
+      processing_fees: 0,
+      share_save_credit: 0,
+      other_fees: 0,
+      etsy_ads: 0,
+      offsite_ads_fees: 0,
+      etsy_shipping: 0,
+      other_postage_costs: 0,
+      total_fees: SQUARE_POS_FLAT_FEE,
+      fee_source: "estimated",
+      estimated_parts: "",
+    };
+  }
+
   const parts = computeEtsyFeeParts(order, settings);
 
   const listing = parts.listing;
