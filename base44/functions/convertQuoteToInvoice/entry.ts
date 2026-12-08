@@ -30,8 +30,11 @@ export default async function (req) {
       customer_phone: quote.customer_phone || "",
       customer_state: quote.customer_state || "",
       invoice_date: now.toISOString().split('T')[0],
-      due_date: quote.due_date || "",
-      status: "Sent",
+      // An estimate's due date is not a payment due date: it is cleared here and
+      // only set when the invoice is actually issued, so a converted estimate can
+      // never read as past due.
+      due_date: "",
+      status: "Draft",
       materials: quote.materials || [],
       machines: quote.machines || [],
       labor_hours: quote.labor_hours || 0,

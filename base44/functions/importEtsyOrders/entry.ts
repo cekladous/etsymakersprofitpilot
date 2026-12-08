@@ -133,16 +133,28 @@ async function importForConnection(base44, conn, keystring) {
           const key = String(r.receipt_id || r.order_id || "");
           if (!key) return null;
           const already = orderIndex.get(`r:${key}`) || orderIndex.get(`o:${key}`);
-          if (already && already.source === "etsy_api") {
-            // Already imported: refresh Etsy's shipping facts only, so the Home
-            // page's "orders to ship" follows real shipments without re-importing.
-            const ship = shipFields(r, Array.isArray(r.transactions) ? r.transactions : []);
-            const fields: Record<string, string> = {};
+          if (already) {
+            // Already imported: refresh what only Etsy knows, whatever brought the
+            // row in. Statement imports carry no shipping state, so without this an
+            // order Etsy says is still unshipped stays invisible to "orders to ship"
+            // and one Etsy has shipped keeps looking open.
+            const txns = Array.isArray(r.transactions) ? r.transactions : [];
+            const ship = shipFields(r, txns);
+            const fields: Record<string, any> = {};
             if (ship.ship_by_date) fields.ship_by_date = ship.ship_by_date;
             if (ship.shipped_at) fields.shipped_at = ship.shipped_at;
-            if (!Object.keys(fields).length) return null;
-            const unchanged = Object.entries(fields).every(([k, v]) => v === (already[k] || ""));
-            return unchanged ? null : { order: null, fees: null, shipUpdate: { id: already.id, fields } };
+            if (r.status) fields.status = r.status;
+            const names = [...new Set(txns.map((t) => String(t.title || "").trim()).filter(Boolean))];
+            const units = txns.reduce((sum, t) => sum + (Number(t.quantity) || 0), 0);
+            if (!already.product_name && names.length) fields.product_name = names.join("; ");
+            if (!already.number_of_items && units) fields.number_of_items = units;
+            const changed = Object.entries(fields).filter(([k, v]) => String(v) !== String(already[k] ?? ""));
+            if (!changed.length) return null;
+            return {
+              order: null,
+              fees: null,
+              shipUpdate: { id: already.id, fields: Object.fromEntries(changed) },
+            };
           }
           const extras = await fetchReceiptExtras(conn.access_token, shopId, r.receipt_id);
           const order = buildOrder(r, extras.transactions, extras.payments, userId);

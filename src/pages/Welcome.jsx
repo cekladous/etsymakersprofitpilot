@@ -119,14 +119,13 @@ export default function Welcome() {
   if (ship.count > 0) {
     if (ship.overdue > 0) shipLines.push({ text: `${ship.overdue} past Etsy's ship-by date`, tone: "rose" });
     if (ship.dueSoon > 0) shipLines.push({ text: `${ship.dueSoon} due within the next 2 days`, tone: "amber" });
-    if (ship.overdue === 0 && ship.dueSoon === 0) shipLines.push({ text: "All inside their ship-by date", tone: "emerald" });
-    if (ship.oldest) {
+    for (const item of ship.items.slice(0, 4)) {
       shipLines.push({
-        text: `Earliest ship-by ${formatDay(ship.oldest.shipBy)} · order #${ship.oldest.order_id}`,
+        text: `#${item.order_id} · ${item.item || "Item name not recorded"}${item.shipBy ? ` · ships by ${formatDay(item.shipBy)}` : ""}`,
         tone: "stone",
       });
     }
-    if (ship.undated > 0) shipLines.push({ text: `${ship.undated} without an Etsy ship-by date`, tone: "stone" });
+    if (ship.count > 4) shipLines.push({ text: `+${ship.count - 4} more to ship`, tone: "stone" });
   }
 
   const owedLines = [];

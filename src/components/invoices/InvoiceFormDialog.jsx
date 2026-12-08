@@ -212,6 +212,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, invoice }) {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="Draft">Draft</SelectItem>
+                      <SelectItem value="Draft">Draft</SelectItem>
                       <SelectItem value="Sent">Sent</SelectItem>
                       <SelectItem value="Paid">Paid</SelectItem>
                       <SelectItem value="Overdue">Overdue</SelectItem>

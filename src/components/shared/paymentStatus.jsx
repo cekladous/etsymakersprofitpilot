@@ -42,6 +42,7 @@ export function isFulfilled(order) {
 // A fully refunded order is canceled as a sale, which is separate from both
 // payment status and fulfilment.
 export function isCanceledOrder(order) {
+  if (String(order?.status || "").trim().toLowerCase() === "canceled") return true;
   const refund = Number(order?.refund_amount) || 0;
   const preTaxTotal = (Number(order?.order_total) || 0) - (Number(order?.sales_tax) || 0);
   return refund > 0 && refund >= preTaxTotal - 0.01;

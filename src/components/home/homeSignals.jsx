@@ -2,6 +2,9 @@
 // every figure here is recomputed from the source records on each load, so a
 // balance corrects itself the moment a payment is linked.
 
+import { isCanceledOrder } from "@/components/shared/paymentStatus";
+import { itemLabel, needsShipping } from "@/components/shared/orderShipping";
+
 const pad = (n) => String(n).padStart(2, "0");
 
 export function todayISO(date = new Date()) {
@@ -32,16 +35,20 @@ export function invoiceBalance(invoice) {
 }
 
 /**
- * Orders still to go out. Only API-synced orders carry Etsy's shipping state,
- * so statement imports (which never report shipping) are left out rather than
- * counted as unshipped forever.
+ * Orders still to go out: no shipment recorded, Etsy has dated them for
+ * shipping, and they were not canceled or refunded. The soonest ship-by first.
  */
 export function shippingWork(orders = []) {
   const today = todayISO();
   const open = orders
-    .filter((o) => o && !o.superseded && o.source === "etsy_api")
-    .filter((o) => !o.shipped_at && !o.date_shipped)
-    .map((o) => ({ ...o, shipBy: o.ship_by_date || "" }));
+    .filter(needsShipping)
+    .map((o) => ({ ...o, shipBy: o.ship_by_date || "", item: itemLabel(o) }))
+    .sort((a, b) => {
+      if (a.shipBy && b.shipBy) return a.shipBy < b.shipBy ? -1 : 1;
+      if (a.shipBy) return -1;
+      if (b.shipBy) return 1;
+      return (a.sale_date || "") < (b.sale_date || "") ? 1 : -1;
+    });
 
   const overdue = open.filter((o) => o.shipBy && dayDiff(o.shipBy, today) > 0);
   const dueSoon = open.filter((o) => {
@@ -60,12 +67,20 @@ export function shippingWork(orders = []) {
   };
 }
 
-/** Money owed = order or invoice total minus the payments linked to it. */
+// Only an issued invoice is a receivable. A draft is a prepared document the
+// customer has not been sent, so it can never be owed money.
+const ISSUED_INVOICE_STATUSES = ["Sent", "Partial", "Overdue"];
+
+/**
+ * Money owed = money the customer has actually committed to: a real order or an
+ * issued invoice, minus payments received. Estimates, quotes and draft invoices
+ * are never receivables, and a date on an estimate is never a due date.
+ */
 export function moneyOwed(orders = [], invoices = []) {
   const today = todayISO();
 
   const orderRows = orders
-    .filter((o) => o && !o.superseded)
+    .filter((o) => o && !o.superseded && !isCanceledOrder(o))
     .map((o) => ({
       kind: "order",
       id: o.id,
@@ -77,7 +92,7 @@ export function moneyOwed(orders = [], invoices = []) {
     .filter((r) => r.amount > 0.01);
 
   const invoiceRows = invoices
-    .filter((i) => i && i.status !== "Cancelled")
+    .filter((i) => i && ISSUED_INVOICE_STATUSES.includes(i.status))
     .map((i) => ({
       kind: "invoice",
       id: i.id,

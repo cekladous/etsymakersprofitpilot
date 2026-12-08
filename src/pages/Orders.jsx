@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/tooltip";
 import { Upload, Search, Download, ShoppingBag, DollarSign, CreditCard, Trash2, Calendar, Info, Loader2, Plus, Copy } from "lucide-react";
 import { orderPayment, isFulfilled, isCanceledOrder, PAYMENT_BADGE } from "@/components/shared/paymentStatus";
+import { needsShipping } from "@/components/shared/orderShipping";
 import { format, startOfMonth, endOfMonth, startOfYear, endOfYear, startOfQuarter, endOfQuarter, subMonths, parse } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -371,7 +372,7 @@ export default function Orders() {
 
       let matchesQuick = true;
       if (quickFilter === "unshipped") {
-        matchesQuick = order.source === "etsy_api" && !order.shipped_at && !order.date_shipped;
+        matchesQuick = needsShipping(order);
       } else if (quickFilter === "owed") {
         matchesQuick = orderPayment(order).outstanding > 0.01;
       }

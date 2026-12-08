@@ -46,19 +46,28 @@
     "due_date": {
       "type": "string",
       "format": "date",
-      "description": "Payment due date"
+      "description": "Payment due date. Empty on a draft: an unissued invoice has no payment due date."
     },
     "status": {
       "type": "string",
       "enum": [
+        "Draft",
         "Sent",
         "Paid",
         "Partial",
         "Overdue",
         "Cancelled"
       ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "yellow",
+        "red",
+        "gray"
+      ],
       "default": "Sent",
-      "description": "Invoice status"
+      "description": "Invoice status. Draft means prepared but not issued to the customer, so it is not a receivable and its due date is not enforceable."
     },
     "materials": {
       "type": "array",

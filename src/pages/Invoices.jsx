@@ -13,12 +13,14 @@ import { useToast } from "@/components/ui/use-toast";
 import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
 
 const paymentStatusConfig = {
+  Draft: { className: "bg-stone-100 text-stone-600 border-stone-200" },
   Unpaid: { className: "bg-amber-100 text-amber-700 border-amber-200" },
   "Partially Paid": { className: "bg-blue-100 text-blue-700 border-blue-200" },
   Paid: { className: "bg-emerald-100 text-emerald-700 border-emerald-200" },
 };
 
 const statusConfig = {
+  Draft: { className: "bg-stone-100 text-stone-600 border-stone-200" },
   Sent: { className: "bg-blue-100 text-blue-700 border-blue-200" },
   Paid: { className: "bg-emerald-100 text-emerald-700 border-emerald-200" },
   Partial: { className: "bg-blue-100 text-blue-700 border-blue-200" },
@@ -46,7 +48,7 @@ export default function InvoicesPage() {
   const showUnpaid = new URLSearchParams(window.location.search).get("filter") === "unpaid";
   const invoiceBalanceOf = (inv) => Math.round(((inv.total || 0) - (inv.amount_paid || 0)) * 100) / 100;
   const invoicesForTable = showUnpaid
-    ? invoices.filter((inv) => inv.status !== "Cancelled" && invoiceBalanceOf(inv) > 0.01)
+    ? invoices.filter((inv) => inv.status !== "Cancelled" && inv.status !== "Draft" && invoiceBalanceOf(inv) > 0.01)
     : invoices;
 
   const { data: acceptedQuotes = [] } = useQuery({
@@ -306,7 +308,8 @@ export default function InvoicesPage() {
       header: "Payment",
       render: (inv) => {
         const balance = invoiceBalanceOf(inv);
-        const paymentStatus = balance <= 0.01 ? "Paid" : inv.amount_paid > 0 ? "Partially Paid" : "Unpaid";
+        const paymentStatus =
+          inv.status === "Draft" ? "Draft" : balance <= 0.01 ? "Paid" : inv.amount_paid > 0 ? "Partially Paid" : "Unpaid";
         const config = paymentStatusConfig[paymentStatus] || {};
         return (
           <Badge variant="outline" className={config.className}>
