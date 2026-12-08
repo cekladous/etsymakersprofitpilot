@@ -79,7 +79,7 @@ export default function StatementSummary({ user }) {
     // CO retail delivery fee = portion of order_total that is neither item, shipping, tax, nor discount
     const coRetailDeliveryFee = etsyOnlyOrders.reduce((s, o) => {
       const expected = (o.order_value || 0) + (o.shipping_charged || 0) + (o.sales_tax || 0) - (o.discount_amount || 0);
-      return s + Math.max(0, (o.order_total || 0) - expected);
+      return s + Math.max(0, (o.order_total || 0) - expected - (o.handling_fee || 0));
     }, 0);
     const netSales = grossSales - salesTax - coRetailDeliveryFee + salesTaxCreditFromRefunds;
 

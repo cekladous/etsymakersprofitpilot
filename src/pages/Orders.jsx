@@ -392,7 +392,7 @@ export default function Orders() {
     const gross = (o.order_total || 0) - (o.refund_amount || 0);
     const tax = (o.sales_tax || 0);
     const expected = (o.order_value || 0) + (o.shipping_charged || 0) + tax - (o.discount_amount || 0);
-    const coFee = Math.max(0, (o.order_total || 0) - expected);
+    const coFee = Math.max(0, (o.order_total || 0) - expected - (o.handling_fee || 0));
     return sum + gross - tax - coFee;
   }, 0);
 
@@ -540,7 +540,7 @@ export default function Orders() {
     const gross = (o.order_total || 0) - (o.refund_amount || 0);
     const tax = (o.sales_tax || 0);
     const expected = (o.order_value || 0) + (o.shipping_charged || 0) + tax - (o.discount_amount || 0);
-    const coFee = Math.max(0, (o.order_total || 0) - expected);
+    const coFee = Math.max(0, (o.order_total || 0) - expected - (o.handling_fee || 0));
     return sum + gross - tax - coFee;
   }, 0);
   const totalBusinessRevenueCorrected = totalBusinessRevenue + refundCorrection + salesTaxCreditFromRefunds;

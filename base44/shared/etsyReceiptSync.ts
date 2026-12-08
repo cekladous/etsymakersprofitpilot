@@ -256,6 +256,13 @@ export function buildFeeIndex(fees) {
 export async function upsertReceipt(base44, { userId, order, fees, orderIndex, feeIndex, force = false }) {
   const existing = orderIndex.get(`r:${order.receipt_id}`) || orderIndex.get(`o:${order.order_id}`);
 
+  // A seller-added handling/packaging fee is not part of Etsy's receipt total, so
+  // it has to be re-applied here — otherwise the next re-sync would drop it.
+  const handling = num(existing?.handling_fee);
+  if (handling > 0) {
+    order = { ...order, handling_fee: handling, order_total: round(num(order.order_total) + handling) };
+  }
+
   if (existing && existing.source === "etsy_api" && !force) {
     return { action: "skipped", orderId: existing.id };
   }

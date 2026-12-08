@@ -185,7 +185,7 @@ export function aggregateFinancials(data, dateRange) {
     const gross = toNumber(o.order_total);
     const tax = toNumber(o.sales_tax);
     const expected = toNumber(o.order_value) + toNumber(o.shipping_charged) + tax - toNumber(o.discount_amount);
-    const coFee = Math.max(0, toNumber(o.order_total) - expected);
+    const coFee = Math.max(0, toNumber(o.order_total) - expected - toNumber(o.handling_fee));
     return sum + gross - tax - coFee;
   }, 0);
 
@@ -194,7 +194,7 @@ export function aggregateFinancials(data, dateRange) {
     const gross = toNumber(o.order_total) - toNumber(o.refund_amount);
     const tax = toNumber(o.sales_tax);
     const expected = toNumber(o.order_value) + toNumber(o.shipping_charged) + tax - toNumber(o.discount_amount);
-    const coFee = Math.max(0, toNumber(o.order_total) - expected);
+    const coFee = Math.max(0, toNumber(o.order_total) - expected - toNumber(o.handling_fee));
     return sum + gross - tax - coFee;
   }, 0);
   const squareInPersonRefunds = squareInPersonOrders.reduce((sum, o) => sum + toNumber(o.refund_amount), 0);
@@ -215,7 +215,7 @@ export function aggregateFinancials(data, dateRange) {
   // CO Retail Delivery Fee (government-mandated, excluded from net sales)
   const coRetailDeliveryFee = etsyOnlineOrders.reduce((sum, o) => {
     const expected = toNumber(o.order_value) + toNumber(o.shipping_charged) + toNumber(o.sales_tax) - toNumber(o.discount_amount);
-    return sum + Math.max(0, toNumber(o.order_total) - expected);
+    return sum + Math.max(0, toNumber(o.order_total) - expected - toNumber(o.handling_fee));
   }, 0);
 
   // 3) Total Etsy Sales (gross sales = order_total - refunds, matches Etsy statement)

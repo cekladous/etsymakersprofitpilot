@@ -93,6 +93,11 @@
       "type": "number",
       "description": "Total charged to customer"
     },
+    "handling_fee": {
+      "type": "number",
+      "default": 0,
+      "description": "Order handling / packaging fee added on top of Etsy's receipt total. Revenue, not a pass-through cost."
+    },
     "adjusted_order_total": {
       "type": "number",
       "description": "Adjusted order total"

@@ -51,7 +51,8 @@ export function calculateNetEarnings(order, orderFees, settings) {
 
   const revenueExclTax =
     (order.order_value || 0) +
-    (order.shipping_charged || 0) -
+    (order.shipping_charged || 0) +
+    (order.handling_fee || 0) -
     (order.discount_amount || 0);
 
   // Subtract refund amount (if any). When an order is fully refunded/canceled,
