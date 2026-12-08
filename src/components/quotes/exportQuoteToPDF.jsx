@@ -207,6 +207,13 @@ export function exportQuoteToPDF(quote, businessName = "Your Business") {
   doc.text(`$${subtotal.toFixed(2)}`, 190, yPos, { align: "right" });
   yPos += 6;
 
+  const handlingAmount = parseFloat(quote.handling_fee_amount || 0);
+  if (handlingAmount > 0) {
+    doc.text("Handling fee:", 130, yPos);
+    doc.text(`$${handlingAmount.toFixed(2)}`, 190, yPos, { align: "right" });
+    yPos += 6;
+  }
+
   if (taxAmount > 0) {
     doc.text(`Tax (${quote.tax_rate || 0}%):`, 130, yPos);
     doc.text(`$${taxAmount.toFixed(2)}`, 190, yPos, { align: "right" });

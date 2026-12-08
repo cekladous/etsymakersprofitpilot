@@ -209,6 +209,11 @@
       "default": 4,
       "description": "Share & Save fee rate percentage"
     },
+    "handling_fee_amount": {
+      "type": "number",
+      "default": 0,
+      "description": "Handling or packaging fee entered by the seller for this job. Zero unless typed in; never calculated from a rate. Revenue, not cost."
+    },
     "line_items": {
       "type": "array",
       "items": {
@@ -251,7 +256,7 @@
     "total": {
       "type": "number",
       "default": 0,
-      "description": "Total amount (grand total)"
+      "description": "Total amount (grand total, including any handling fee)"
     },
     "notes": {
       "type": "string",

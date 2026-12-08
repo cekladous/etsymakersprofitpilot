@@ -43,6 +43,7 @@ export default async function (req) {
       subtotal: quote.subtotal || 0,
       tax_rate: quote.tax_rate || 0,
       tax_amount: quote.tax_amount || 0,
+      handling_fee_amount: quote.handling_fee_amount || 0,
       total: quote.total || 0,
       amount_paid: 0,
       balance_due: quote.total || 0,

@@ -85,6 +85,37 @@ export const orderTotalOf = (order) => {
   return round2(toNumber(order.order_value) + toNumber(order.shipping_charged) + toNumber(order.sales_tax) - toNumber(order.discount_amount));
 };
 
+/**
+ * Square records a handling / service / surcharge line on the ORDER as a
+ * `service_charges` array of OrderServiceCharge objects (name, percentage,
+ * amount_money, total_money, taxable). Some sellers instead add it as an
+ * ordinary line item. Both are real Square data; nothing here is computed.
+ */
+const HANDLING_NAME = /(handling|service charge|surcharge)/i;
+
+export const orderServiceChargeTotal = (order) => {
+  const charges = Array.isArray(order?.service_charges) ? order.service_charges : [];
+  return round2(
+    charges.reduce((sum, c) => sum + toNumber(c?.total_money?.amount ?? c?.amount_money?.amount), 0) / 100
+  );
+};
+
+const orderHandlingLineTotal = (order) => {
+  const items = Array.isArray(order?.line_items) ? order.line_items : [];
+  return round2(
+    items
+      .filter((li) => HANDLING_NAME.test(String(li?.name || "")))
+      .reduce((sum, li) => sum + toNumber(li?.total_money?.amount), 0) / 100
+  );
+};
+
+/** The handling fee Square itself recorded on an order, or 0 when it recorded none. */
+export const squareHandlingFee = (order) =>
+  round2(orderServiceChargeTotal(order) + orderHandlingLineTotal(order));
+
+/** What Square says the customer paid for the whole order, tax and charges included. */
+export const squareOrderTotal = (order) => round2(toNumber(order?.total_money?.amount) / 100);
+
 /** All payments in a date range, following Square pagination cursors. */
 export async function listSquarePayments(token, beginDate, endDate) {
   const out = [];
@@ -264,7 +295,7 @@ function adjustmentPayload({ ownerUserId, payment, amount, order, invoiceNo, buy
   };
 }
 
-function customSalePayload({ ownerUserId, payment, amount, invoiceNo, buyerName, date, lineItems }) {
+function customSalePayload({ ownerUserId, payment, amount, invoiceNo, buyerName, date, lineItems, handling = 0 }) {
   const tax = Math.min(amount, paymentTax(payment));
   return {
     owner_user_id: ownerUserId,
@@ -275,6 +306,8 @@ function customSalePayload({ ownerUserId, payment, amount, invoiceNo, buyerName,
     pre_tax_amount: round2(amount - tax),
     sales_tax_collected: tax,
     gross_sale: amount,
+    handling_fee: handling,
+    handling_fee_source: handling > 0 ? "square" : "",
     shipping_or_postage_cost: 0,
     notes: squareSaleNotes(payment, invoiceNo, lineItems),
     square_payment_id: payment.id,
@@ -413,6 +446,8 @@ export async function syncSquarePayments(base44, { ownerUserId, conn, beginDate,
       const invoiceNo = invoiceByOrder[payment.order_id] || "";
       const lineItems = orderLineItemNames(squareOrder);
       const buyerName = customerName(customer);
+      // The handling fee Square actually recorded on this order (0 when none).
+      const handling = squareHandlingFee(squareOrder);
 
       const fee = await upsertPaymentFee(base44, {
         ownerUserId,
@@ -449,6 +484,17 @@ export async function syncSquarePayments(base44, { ownerUserId, conn, beginDate,
         }
       }
 
+      // Carry Square's own handling charge onto the order it belongs to. Only a
+      // real Square amount is written — never a computed one — and the order
+      // total is raised to what Square collected so the fee sits inside revenue.
+      if (linkedOrder && handling > 0 && round2(linkedOrder.handling_fee) !== handling) {
+        const squareTotal = squareOrderTotal(squareOrder);
+        const patch: Record<string, unknown> = { handling_fee: handling };
+        if (squareTotal > orderTotalOf(linkedOrder)) patch.order_total = squareTotal;
+        await base44.asServiceRole.entities.EtsyOrder.update(linkedOrder.id, patch);
+        Object.assign(linkedOrder, patch);
+      }
+
       if (linkedOrder) {
         const { created, adjustment } = await upsertAdjustment(base44, {
           ownerUserId,
@@ -482,11 +528,12 @@ export async function syncSquarePayments(base44, { ownerUserId, conn, beginDate,
         salesByKey.delete(`${payment.id}#adj`);
       }
 
-      const payload = customSalePayload({ ownerUserId, payment, amount, invoiceNo, buyerName, date, lineItems });
+      const payload = customSalePayload({ ownerUserId, payment, amount, invoiceNo, buyerName, date, lineItems, handling });
 
       if (existingSale) {
         const changed =
           round2(existingSale.gross_sale) !== amount ||
+          round2(existingSale.handling_fee) !== round2(payload.handling_fee) ||
           existingSale.date !== date ||
           (existingSale.vendor || "") !== payload.vendor ||
           (existingSale.description || "") !== payload.description ||
@@ -537,12 +584,22 @@ export async function linkSquarePaymentToOrder(base44, { ownerUserId, orderId, c
   await deletePaymentSale(base44, ownerUserId, paymentId);
 
   const amount = paymentAmount(payment);
-  const linkUpdate = {
+  const squareOrder = payment.order_id
+    ? (await squareFetch(conn.access_token, `/v2/orders/${payment.order_id}`).catch(() => ({})))?.order
+    : null;
+  const handling = squareHandlingFee(squareOrder);
+
+  const linkUpdate: Record<string, unknown> = {
     square_payment_id: paymentId,
     square_payment_amount: amount,
     square_link_type: "manual",
     square_linked_at: new Date().toISOString(),
   };
+  if (handling > 0) {
+    linkUpdate.handling_fee = handling;
+    const squareTotal = squareOrderTotal(squareOrder);
+    if (squareTotal > orderTotalOf(order)) linkUpdate.order_total = squareTotal;
+  }
   await base44.asServiceRole.entities.EtsyOrder.update(order.id, linkUpdate);
   Object.assign(order, linkUpdate);
 
@@ -614,6 +671,7 @@ export async function unlinkSquarePaymentFromOrder(base44, { ownerUserId, orderI
           buyerName: customerName(customer),
           date: toDateOnly(payment.created_at),
           lineItems: orderLineItemNames(squareOrder),
+          handling: squareHandlingFee(squareOrder),
         }));
         recreated = true;
       }

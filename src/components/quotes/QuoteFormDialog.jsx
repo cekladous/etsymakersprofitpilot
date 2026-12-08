@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Trash2, User, Package, Clock, Calculator, Info } from "lucide-react";
+import { Plus, Trash2, User, Package, Clock, Calculator, Info, CreditCard } from "lucide-react";
 import { calculateProfit, formatCurrency } from "@/components/shared/profitCalculator";
 import { Switch } from "@/components/ui/switch";
 import ConvertQuoteDialog from "./ConvertQuoteDialog";
@@ -69,6 +69,7 @@ const { quotesPerMonth, quotesUsedThisMonth, aiEstimator } = useFeatureAccess();
     share_save_discount: 10,
     share_save_discount_type: "percent",
     share_save_fee_rate: 4,
+    handling_fee_amount: 0,
   });
 
   const queryClient = useQueryClient();
@@ -147,6 +148,7 @@ const { quotesPerMonth, quotesUsedThisMonth, aiEstimator } = useFeatureAccess();
         share_save_discount: quote.share_save_discount || 10,
         share_save_discount_type: quote.share_save_discount_type || "percent",
         share_save_fee_rate: quote.share_save_fee_rate || 4,
+        handling_fee_amount: quote.handling_fee_amount || 0,
       });
     } else {
       setFormData({
@@ -176,6 +178,7 @@ const { quotesPerMonth, quotesUsedThisMonth, aiEstimator } = useFeatureAccess();
         share_save_discount: 10,
         share_save_discount_type: "percent",
         share_save_fee_rate: 4,
+        handling_fee_amount: 0,
       });
     }
   }, [quote, open]);
@@ -359,8 +362,16 @@ const { quotesPerMonth, quotesUsedThisMonth, aiEstimator } = useFeatureAccess();
     return margin > 0 && margin < 100 ? totalCOGS / (1 - margin / 100) : totalCOGS;
   };
 
+  // Handling fee: a flat amount the seller actually charges (Square's service
+  // charge, or typed in by hand). Never derived from a rate, and zero by default.
+  // It sits on top of the priced work and counts as revenue.
+  const getHandlingFee = () => {
+    const amount = parseFloat(formData.handling_fee_amount) || 0;
+    return amount > 0 ? amount : 0;
+  };
+
   const getGrandTotal = () => {
-    return getSuggestedPrice();
+    return getSuggestedPrice() + getHandlingFee();
   };
 
   const getPricePerUnit = () => {
@@ -544,7 +555,7 @@ let productionJob; try { productionJob = await base44.entities.Job.create({ owne
   const handleSubmit = (e) => {
     e.preventDefault();
 if (!quote && quotesPerMonth !== -1 && quotesUsedThisMonth >= quotesPerMonth) { alert("You have reached the Free plan limit of 5 quotes this month. Please upgrade to Maker or Pro in Settings > Subscription for unlimited quotes."); return; }
-    saveMutation.mutate({ ...formData, overhead_per_item: getOverheadPerItem(), total: getSuggestedPrice(), subtotal: getMaterialsTotal() + getLaborTotal() + getMachinesTotal() });
+    saveMutation.mutate({ ...formData, overhead_per_item: getOverheadPerItem(), handling_fee_amount: getHandlingFee(), total: getGrandTotal(), subtotal: getMaterialsTotal() + getLaborTotal() + getMachinesTotal() });
   };
 
   const currencySymbol = CURRENCIES.find(c => c.code === currency)?.symbol || "$";
@@ -1128,6 +1139,36 @@ if (!quote && quotesPerMonth !== -1 && quotesUsedThisMonth >= quotesPerMonth) { 
             </CardContent>
           </Card>
 
+          {/* Handling Fee */}
+          <Card>
+            <CardHeader className="pb-4">
+              <div className="flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-stone-600" />
+                <CardTitle className="text-base">Handling Fee</CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-xs text-stone-500">
+                Only for jobs that actually carry a handling or packaging charge. It is added on top of your priced work, before tax, and counts as revenue rather than cost. Leave it at 0 when nothing is charged.
+              </p>
+              <div>
+                <Label className="text-xs text-stone-600">Amount ({currencySymbol})</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={formData.handling_fee_amount ?? 0}
+                  onChange={(e) => setFormData({ ...formData, handling_fee_amount: e.target.value })}
+                  placeholder="0.00"
+                  className="mt-1"
+                />
+              </div>
+              <div className="text-xs text-stone-400">
+                Square orders bring their own handling fee in automatically from the Square invoice, so nothing needs typing there.
+              </div>
+            </CardContent>
+          </Card>
+
           {/* Cost Breakdown Panel */}
           <CostBreakdownPanel
             materialsTotal={getMaterialsTotal()}
@@ -1151,6 +1192,12 @@ if (!quote && quotesPerMonth !== -1 && quotesUsedThisMonth >= quotesPerMonth) { 
               <span className="text-lg font-semibold">Grand Total</span>
               <span className="text-2xl font-bold">{currencySymbol}{getGrandTotal().toFixed(2)}</span>
             </div>
+            {getHandlingFee() > 0 && (
+              <div className="flex justify-between items-center text-sm text-stone-300 mt-1">
+                <span>Includes handling fee</span>
+                <span>{currencySymbol}{getHandlingFee().toFixed(2)}</span>
+              </div>
+            )}
           </div>
 
           <div className="flex gap-3 pt-4">

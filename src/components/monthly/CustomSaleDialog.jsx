@@ -40,6 +40,7 @@ export default function CustomSaleDialog({ open, onOpenChange }) {
     date: new Date().toISOString().split("T")[0],
     pre_tax_amount: "",
     sales_tax_collected: "",
+    handling_fee: "",
     shipping_or_postage_cost: "",
     vendor: "",
     customer_id: "",
@@ -52,7 +53,8 @@ export default function CustomSaleDialog({ open, onOpenChange }) {
 
   const createMutation = useMutation({
     mutationFn: async (data) => {
-      const gross_sale = parseFloat(data.pre_tax_amount || 0) + parseFloat(data.sales_tax_collected || 0);
+      const handling_fee = parseFloat(data.handling_fee || 0);
+      const gross_sale = parseFloat(data.pre_tax_amount || 0) + parseFloat(data.sales_tax_collected || 0) + handling_fee;
 
       // Auto-create a Customer from vendor name if no customer was selected
       let customerId = data.customer_id;
@@ -81,15 +83,18 @@ export default function CustomSaleDialog({ open, onOpenChange }) {
         ...data,
         customer_id: customerId || "",
         owner_user_id: user.id,
-        pre_tax_amount: parseFloat(data.pre_tax_amount || 0),
+        pre_tax_amount: parseFloat(data.pre_tax_amount || 0) + handling_fee,
         sales_tax_collected: parseFloat(data.sales_tax_collected || 0),
+        handling_fee,
+        handling_fee_source: handling_fee > 0 ? "manual" : "",
         gross_sale,
         shipping_or_postage_cost: parseFloat(data.shipping_or_postage_cost || 0),
         budget_amount: parseFloat(data.budget_amount || 0),
       });
     },
     onMutate: async (data) => {
-      const gross_sale = parseFloat(data.pre_tax_amount || 0) + parseFloat(data.sales_tax_collected || 0);
+      const handling_fee = parseFloat(data.handling_fee || 0);
+      const gross_sale = parseFloat(data.pre_tax_amount || 0) + parseFloat(data.sales_tax_collected || 0) + handling_fee;
       const tempSale = {
         id: "temp-" + Date.now(),
         owner_user_id: user.id,
@@ -97,8 +102,9 @@ export default function CustomSaleDialog({ open, onOpenChange }) {
         vendor: data.vendor,
         description: data.description,
         payment_source: data.payment_source,
-        pre_tax_amount: parseFloat(data.pre_tax_amount || 0),
+        pre_tax_amount: parseFloat(data.pre_tax_amount || 0) + handling_fee,
         sales_tax_collected: parseFloat(data.sales_tax_collected || 0),
+        handling_fee,
         gross_sale,
         shipping_or_postage_cost: parseFloat(data.shipping_or_postage_cost || 0),
         notes: data.notes,
@@ -126,6 +132,7 @@ export default function CustomSaleDialog({ open, onOpenChange }) {
         date: new Date().toISOString().split("T")[0],
         pre_tax_amount: "",
         sales_tax_collected: "",
+        handling_fee: "",
         shipping_or_postage_cost: "",
         vendor: "",
     customer_id: "",
@@ -181,6 +188,22 @@ export default function CustomSaleDialog({ open, onOpenChange }) {
                 onChange={(e) => setFormData({ ...formData, sales_tax_collected: e.target.value })}
               />
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Handling Fee (optional)</Label>
+            <Input
+              type="number"
+              step="0.01"
+              min="0"
+              value={formData.handling_fee}
+              onChange={(e) => setFormData({ ...formData, handling_fee: e.target.value })}
+              placeholder="0.00"
+            />
+            <p className="text-xs text-stone-500">
+              Only if you actually charged one. Added on top of the sale and counted as revenue.
+              Square sales bring this in automatically.
+            </p>
           </div>
 
           <div className="space-y-2">

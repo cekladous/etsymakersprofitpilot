@@ -165,10 +165,15 @@
       "default": 0,
       "description": "Calculated tax amount"
     },
+    "handling_fee_amount": {
+      "type": "number",
+      "default": 0,
+      "description": "Handling or packaging fee on this invoice. Zero unless carried from a quote, typed in, or read from Square. Revenue, not cost."
+    },
     "total": {
       "type": "number",
       "default": 0,
-      "description": "Total amount (grand total)"
+      "description": "Total amount (grand total, including any handling fee)"
     },
     "amount_paid": {
       "type": "number",

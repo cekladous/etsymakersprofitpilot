@@ -17,6 +17,8 @@ export const DEFAULT_FEE_CONFIG = {
   paypal_fee_fixed: 0.49,
   square_fee_percent: 3.3,
   square_fee_fixed: 0.30,
+  square_inperson_fee_percent: 2.6,
+  square_inperson_fee_fixed: 0.15,
   venmo_business_fee_percent: 1.9,
   venmo_business_fee_fixed: 0.10,
   country: "US",
@@ -117,6 +119,11 @@ export function calculateProfit(input, feeConfig = DEFAULT_FEE_CONFIG) {
     processing_fee = 
       (payment_base * (config.square_fee_percent || 3.3)) / 100 + 
       (config.square_fee_fixed || 0.30);
+  } else if (payment_method === "square_inperson") {
+    // Tap / chip / swipe is a different rate from Square's online rate.
+    processing_fee = 
+      (payment_base * (config.square_inperson_fee_percent ?? 2.6)) / 100 + 
+      (config.square_inperson_fee_fixed ?? 0.15);
   } else if (payment_method === "venmo_business") {
     processing_fee = 
       (payment_base * (config.venmo_business_fee_percent || 1.9)) / 100 + 

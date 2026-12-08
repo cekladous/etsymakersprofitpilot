@@ -44,6 +44,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, invoice }) {
     subtotal: 0,
     tax_rate: 0,
     tax_amount: 0,
+    handling_fee_amount: 0,
     total: 0,
     amount_paid: 0,
     balance_due: 0,
@@ -61,6 +62,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, invoice }) {
         shipping_cost: invoice.shipping_cost || 0,
         payment_method: invoice.payment_method || "",
         line_items: invoice.line_items || [],
+        handling_fee_amount: invoice.handling_fee_amount || 0,
       });
     } else {
       setFormData({
@@ -85,6 +87,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, invoice }) {
         subtotal: 0,
         tax_rate: 0,
         tax_amount: 0,
+        handling_fee_amount: 0,
         total: 0,
         amount_paid: 0,
         balance_due: 0,
@@ -146,6 +149,22 @@ export default function InvoiceFormDialog({ open, onOpenChange, invoice }) {
       ...formData,
       total: value === "" ? "" : total,
       balance_due: total - (parseFloat(formData.amount_paid) || 0),
+    });
+  };
+
+  // The handling fee is a real amount only when the seller says so (or when it
+  // came in from a quote or Square). Editing it moves the total by the difference,
+  // so a hand-typed total is never silently recalculated from the subtotal.
+  const handleHandlingChange = (value) => {
+    const next = parseFloat(value) || 0;
+    const prev = parseFloat(formData.handling_fee_amount) || 0;
+    const total = Math.round(((parseFloat(formData.total) || 0) - prev + next) * 100) / 100;
+    const safeTotal = Math.max(0, total);
+    setFormData({
+      ...formData,
+      handling_fee_amount: value === "" ? "" : next,
+      total: safeTotal,
+      balance_due: Math.round((safeTotal - (parseFloat(formData.amount_paid) || 0)) * 100) / 100,
     });
   };
 
@@ -358,6 +377,31 @@ export default function InvoiceFormDialog({ open, onOpenChange, invoice }) {
             </CardContent>
           </Card>
 
+          <Card>
+            <CardHeader className="pb-4">
+              <div className="flex items-center gap-2">
+                <Package className="w-5 h-5 text-stone-600" />
+                <CardTitle className="text-base">Handling Fee</CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <Label className="text-xs text-stone-600">Amount ($)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                value={formData.handling_fee_amount ?? 0}
+                onChange={(e) => handleHandlingChange(e.target.value)}
+                placeholder="0.00"
+                className="mt-1"
+              />
+              <p className="text-xs text-stone-500">
+                Zero unless this invoice really carries a handling charge. It is included in the
+                total and counts as revenue, never as an expense.
+              </p>
+            </CardContent>
+          </Card>
+
           <div className="bg-stone-800 text-white p-4 rounded-lg">
             <div className="flex justify-between items-center mb-2">
               <span className="text-lg font-semibold">Subtotal</span>
@@ -367,6 +411,12 @@ export default function InvoiceFormDialog({ open, onOpenChange, invoice }) {
               <div className="flex justify-between items-center mb-2 text-stone-300">
                 <span>Tax ({formData.tax_rate || 0}%)</span>
                 <span>${(formData.tax_amount || 0).toFixed(2)}</span>
+              </div>
+            )}
+            {Number(formData.handling_fee_amount) > 0 && (
+              <div className="flex justify-between items-center mb-2 text-stone-300">
+                <span>Includes handling fee</span>
+                <span>${(Number(formData.handling_fee_amount) || 0).toFixed(2)}</span>
               </div>
             )}
             <div className="flex justify-between items-center pt-2 border-t border-stone-600 gap-3">

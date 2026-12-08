@@ -165,7 +165,7 @@ export default function InvoicesPage() {
           vendor: invoice.customer_name || '',
           description: `${invoice.project_name || 'Invoice'} — ${invoice.invoice_number || ''}`,
           payment_source: invoice.payment_method || 'Other',
-          pre_tax_amount: invoice.subtotal || 0,
+          pre_tax_amount: (invoice.subtotal || 0) + (invoice.handling_fee_amount || 0),
           sales_tax_collected: invoice.tax_amount || 0,
           gross_sale: invoice.total || 0,
           shipping_or_postage_cost: invoice.shipping_cost || 0,

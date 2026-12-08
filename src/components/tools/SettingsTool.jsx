@@ -39,6 +39,7 @@ import {
 import { Plus, Trash2, Save, Loader2, Zap, Settings as SettingsIcon, CircleDollarSign, History, ExternalLink, AlertTriangle, Eye, EyeOff, MapPin, Sparkles, Wand2 } from "lucide-react";
 import { format } from "date-fns";
 import { ALL_EXPENSE_CATEGORIES } from "@/components/shared/expenseCategories";
+import HandlingFeeSettings from "@/components/settings/HandlingFeeSettings";
 import { US_STATES, CANADIAN_PROVINCES, INTERNATIONAL_RATES, COUNTRIES, getRateForLocation, getCurrencyForCountry } from "@/components/tools/electricityRates";
 
 export default function SettingsTool() { 
@@ -67,6 +68,8 @@ export default function SettingsTool() {
     paypal_fee_fixed: 0.49,
     square_fee_percent: 3.3,
     square_fee_fixed: 0.30,
+    square_inperson_fee_percent: 2.6,
+    square_inperson_fee_fixed: 0.15,
     venmo_business_fee_percent: 1.9,
     venmo_business_fee_fixed: 0.10,
     squarespace_fee_percent: 2.9,
@@ -222,6 +225,8 @@ export default function SettingsTool() {
         paypal_fee_fixed: s.paypal_fee_fixed ?? 0.49,
         square_fee_percent: s.square_fee_percent ?? 3.3,
         square_fee_fixed: s.square_fee_fixed ?? 0.30,
+        square_inperson_fee_percent: s.square_inperson_fee_percent ?? 2.6,
+        square_inperson_fee_fixed: s.square_inperson_fee_fixed ?? 0.15,
         venmo_business_fee_percent: s.venmo_business_fee_percent ?? 1.9,
         venmo_business_fee_fixed: s.venmo_business_fee_fixed ?? 0.10,
         squarespace_fee_percent: s.squarespace_fee_percent ?? 2.9,
@@ -1079,6 +1084,26 @@ export default function SettingsTool() {
                       />
                       <p className="text-xs text-stone-500">Current online rate: $0.30 per transaction</p>
                     </div>
+                    <div className="space-y-2">
+                      <Label>In-Person Rate (%)</Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={settingsData.square_inperson_fee_percent ?? 2.6}
+                        onChange={(e) => setSettingsData({ ...settingsData, square_inperson_fee_percent: parseFloat(e.target.value) || 0 })}
+                      />
+                      <p className="text-xs text-stone-500">Tap / chip / swipe rate: 2.6%</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>In-Person Fixed Fee ($)</Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={settingsData.square_inperson_fee_fixed ?? 0.15}
+                        onChange={(e) => setSettingsData({ ...settingsData, square_inperson_fee_fixed: parseFloat(e.target.value) || 0 })}
+                      />
+                      <p className="text-xs text-stone-500">Tap / chip / swipe rate: $0.15 per transaction</p>
+                    </div>
                   </div>
 
                   <div className="mt-4 pt-4 border-t border-slate-200 space-y-3">
@@ -1123,6 +1148,11 @@ export default function SettingsTool() {
                     </div>
                   </div>
                 </div>
+
+                <HandlingFeeSettings
+                  inpersonPercent={settingsData.square_inperson_fee_percent}
+                  inpersonFixed={settingsData.square_inperson_fee_fixed}
+                />
               </TabsContent>
 
               <TabsContent value="venmo" className="space-y-4 mt-4">

@@ -36,6 +36,19 @@
       "type": "number",
       "description": "Total sale amount (pre_tax + sales_tax)"
     },
+    "handling_fee": {
+      "type": "number",
+      "default": 0,
+      "description": "Handling/service charge included in gross_sale. Read from the Square order's service charges, or entered manually for a direct sale. Revenue, never cost."
+    },
+    "handling_fee_source": {
+      "type": "string",
+      "enum": [
+        "square",
+        "manual"
+      ],
+      "description": "Where handling_fee came from: the Square order's service charges, or a manual entry"
+    },
     "shipping_or_postage_cost": {
       "type": "number",
       "default": 0,

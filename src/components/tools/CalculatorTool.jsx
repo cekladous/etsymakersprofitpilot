@@ -532,7 +532,8 @@ export default function CalculatorTool() {
                   <SelectContent>
                     <SelectItem value="etsy">Etsy Payments</SelectItem>
                     <SelectItem value="paypal">PayPal</SelectItem>
-                    <SelectItem value="square">Square</SelectItem>
+                    <SelectItem value="square">Square (Online / Invoice)</SelectItem>
+                    <SelectItem value="square_inperson">Square (In-Person / Tap to Pay)</SelectItem>
                     <SelectItem value="squarespace">Squarespace</SelectItem>
                     <SelectItem value="venmo_business">Venmo (Business)</SelectItem>
                     <SelectItem value="venmo_personal">Venmo (Personal)</SelectItem>
@@ -546,7 +547,9 @@ export default function CalculatorTool() {
                     : inputs.payment_method === "paypal"
                     ? `PayPal: ${(feeConfig?.paypal_fee_percent || 2.99).toFixed(2)}% + $${(feeConfig?.paypal_fee_fixed || 0.49).toFixed(2)}`
                     : inputs.payment_method === "square"
-                    ? `Square: ${(feeConfig?.square_fee_percent || 3.3).toFixed(1)}% + $${(feeConfig?.square_fee_fixed || 0.30).toFixed(2)}`
+                    ? `Square online: ${(feeConfig?.square_fee_percent || 3.3).toFixed(1)}% + $${(feeConfig?.square_fee_fixed || 0.30).toFixed(2)}`
+                    : inputs.payment_method === "square_inperson"
+                    ? `Square in-person: ${(feeConfig?.square_inperson_fee_percent ?? 2.6).toFixed(1)}% + $${(feeConfig?.square_inperson_fee_fixed ?? 0.15).toFixed(2)}`
                     : inputs.payment_method === "squarespace"
                     ? `Squarespace: ${(feeConfig?.squarespace_fee_percent || 2.9).toFixed(1)}% + $${(feeConfig?.squarespace_fee_fixed || 0.30).toFixed(2)}`
                     : inputs.payment_method === "venmo_business"

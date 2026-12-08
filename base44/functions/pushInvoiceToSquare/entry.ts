@@ -110,6 +110,15 @@ export default async function (req) {
         base_price_money: { amount: toCents(invoice.shipping_cost), currency: "USD" },
       });
     }
+    // A handling fee carried on the invoice is its own line, so an itemized
+    // Square order still totals exactly what the customer was billed.
+    if (Number(invoice.handling_fee_amount || 0) > 0 && (invoice.line_items || []).length > 0) {
+      lineItems.push({
+        name: "Handling fee",
+        quantity: "1",
+        base_price_money: { amount: toCents(invoice.handling_fee_amount), currency: "USD" },
+      });
+    }
     const taxes = [];
     if (Number(invoice.tax_amount || 0) > 0) {
       taxes.push({
