@@ -12,6 +12,7 @@ import {
   recomputeDailyDeposits,
 } from "../../shared/etsyReceiptSync.ts";
 import { getEntitlements } from "../../shared/subscriptionGuard.ts";
+import { syncLedgerForConnection } from "../../shared/etsyLedgerSync.ts";
 
 // Load the seller's fee Settings (one record per user keyed by setting_key).
 async function loadSettings(base44, userId) {
@@ -60,6 +61,19 @@ async function consumeImportUse(base44, entitlements, userId, imported) {
     }
   } catch (err) {
     console.error("Failed to record Etsy import usage:", err.message);
+  }
+}
+
+// Shop-level Etsy charges (Etsy Ads, Etsy Plus, listing and renewal fees, fee credits)
+// live in the payment-account ledger, not on receipts. They are pulled on the same
+// hourly cadence, but they are not an "import", so the plan's import allowance never
+// blocks them. A ledger failure is recorded and never fails the order sync.
+async function syncLedgerSafely(base44, conn) {
+  try {
+    return await syncLedgerForConnection(base44, conn, {});
+  } catch (err) {
+    await base44.asServiceRole.entities.EtsyConnection.update(conn.id, { ledger_last_error: err.message });
+    return { error: err.message };
   }
 }
 
@@ -195,10 +209,12 @@ export default async function (req) {
       }
       const entitlements = await getEntitlements(base44, user);
       if (!withinImportAllowance(entitlements)) {
+        const ledger = await syncLedgerSafely(base44, conn);
         return Response.json(
           {
             error: "Your plan's monthly Etsy import limit is used up. Upgrade your plan to keep syncing.",
             code: "import_limit_reached",
+            ledger,
           },
           { status: 403 }
         );
@@ -207,7 +223,8 @@ export default async function (req) {
       try {
         const r = await importForConnection(base44, conn, keystring);
         await consumeImportUse(base44, entitlements, userId, r.imported);
-        results.push({ user_id: userId, ...r });
+        const ledger = await syncLedgerSafely(base44, conn);
+        results.push({ user_id: userId, ...r, ledger });
       } catch (err) {
         await base44.asServiceRole.entities.EtsyConnection.update(conn.id, { last_error: err.message });
         results.push({ user_id: userId, error: err.message });
@@ -227,12 +244,14 @@ export default async function (req) {
           const owner = await resolveOwner(base44, conn.owner_user_id);
           const entitlements = await getEntitlements(base44, owner);
           if (!withinImportAllowance(entitlements)) {
-            results.push({ user_id: conn.owner_user_id, skipped: "import_limit_reached" });
+            const ledger = await syncLedgerSafely(base44, conn);
+            results.push({ user_id: conn.owner_user_id, skipped: "import_limit_reached", ledger });
             continue;
           }
           const r = await importForConnection(base44, conn, keystring);
           await consumeImportUse(base44, entitlements, conn.owner_user_id, r.imported);
-          results.push({ user_id: conn.owner_user_id, ...r });
+          const ledger = await syncLedgerSafely(base44, conn);
+          results.push({ user_id: conn.owner_user_id, ...r, ledger });
         } catch (err) {
           await base44.asServiceRole.entities.EtsyConnection.update(conn.id, { last_error: err.message });
           results.push({ user_id: conn.owner_user_id, error: err.message });

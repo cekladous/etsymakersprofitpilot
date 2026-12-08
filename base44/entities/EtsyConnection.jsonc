@@ -67,6 +67,20 @@
     "last_error": {
       "type": "string",
       "description": "Last sync error message (empty when successful)"
+    },
+    "last_ledger_sync_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last successful payment-account ledger sync timestamp"
+    },
+    "ledger_last_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Fee lines read from the payment-account ledger on the last sync"
+    },
+    "ledger_last_error": {
+      "type": "string",
+      "description": "Last ledger sync error message (empty when successful)"
     }
   },
   "required": [

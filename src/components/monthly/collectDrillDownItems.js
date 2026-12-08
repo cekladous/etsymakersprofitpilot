@@ -16,7 +16,7 @@ const FEE_CATEGORY_CONFIG = {
   'etsy_transaction_fees': { sections: ['fees'], feeType: 'transaction', orderFeeField: 'transaction_fees' },
   'etsy_processing_fees': { sections: ['fees'], feeType: 'processing', orderFeeField: 'processing_fees' },
   'other_fees': { sections: ['fees'], feeType: 'other_fee', orderFeeField: 'other_fees' },
-  'fee_credits': { sections: ['fees', 'ads'], creditOnly: true, excludeFeeType: 'share_save_credit' },
+  'fee_credits': { sections: ['fees'], creditOnly: true, excludeFeeType: 'share_save_credit' },
   'share_save_refunds_credits': { sections: ['fees'], feeType: 'share_save_credit', orderFeeField: 'share_save_credit' },
   'etsy_ads': { sections: ['ads'], feeType: 'etsy_ads' },
   'etsy_offsite_ads_fees': { sections: ['ads'], feeType: 'offsite_ads' },
@@ -96,7 +96,9 @@ export function collectDrillDownItems(categoryName, rawData = {}) {
 
   const hasStatementFees = statementLines.some(l => l.section === 'fees' || l.section === 'ads');
   const hasFeeRecords = fees.length > 0;
-  const hasOrderFees = orderFees.length > 0;
+  // Etsy's own ledger lines are actual amounts; per-order estimates only stand in
+  // for a period that has no actual lines (same rule as the financial aggregator).
+  const hasOrderFees = orderFees.length > 0 && !statementLines.some(l => l.source === 'etsy_api_ledger');
 
   // ---- 1) Fee categories (OrderFee → statement lines → Fee entity → ledger) ----
   const feeConfig = FEE_CATEGORY_CONFIG[categoryName];

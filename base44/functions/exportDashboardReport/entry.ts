@@ -134,6 +134,18 @@ async function computeFinancialData(base44, userId, start, end) {
   const periodStatementLines = filterByDate(etsyStatementLines, 'transaction_date', start, end)
     .filter(line => line.import_id && activeImportIds.has(line.import_id));
 
+  // Etsy's payment-account ledger (API) and the statement CSV write the same lines.
+  // A month that has a statement import stays statement-owned; ledger lines for that
+  // month are ignored so a month present in both is never counted twice.
+  const statementOwnedMonths = new Set(
+    periodStatementLines
+      .filter(l => l.source !== 'etsy_api_ledger' && l.transaction_date)
+      .map(l => String(l.transaction_date).slice(0, 7))
+  );
+  const feeSourceLines = periodStatementLines.filter(
+    l => l.source !== 'etsy_api_ledger' || !statementOwnedMonths.has(String(l.transaction_date || '').slice(0, 7))
+  );
+
   const periodFees = filterByDate(fees, 'transaction_date', start, end)
     .filter(fee => !fee.import_id || activeImportIds.has(fee.import_id));
 
@@ -195,10 +207,9 @@ async function computeFinancialData(base44, userId, start, end) {
   // ==================== SELLING EXPENSES ====================
   const allPeriodOrderIds = new Set(etsyOnlineOrders.map(o => o.order_id));
   const periodOrderFees = orderFees.filter(f => allPeriodOrderIds.has(f.order_id));
-  const hasOrderFees = periodOrderFees.length > 0;
 
-  const stmtFeeLines = periodStatementLines.filter(l => l.section === 'fees');
-  const stmtAdsLines = periodStatementLines.filter(l => l.section === 'ads');
+  const stmtFeeLines = feeSourceLines.filter(l => l.section === 'fees');
+  const stmtAdsLines = feeSourceLines.filter(l => l.section === 'ads');
   const hasStatementFees = stmtFeeLines.length > 0 || stmtAdsLines.length > 0;
   const hasFeeRecords = periodFees.length > 0;
 
@@ -210,64 +221,78 @@ async function computeFinancialData(base44, userId, start, end) {
     .filter(f => f.fee_type === feeType && toNum(f.amount) > 0)
     .reduce((sum, f) => sum + toNum(f.amount), 0);
 
+  // Etsy's ledger lines are actual amounts and own the months they cover; every other
+  // month keeps the previous priority (per-order estimate, then statement lines, then
+  // Fee records), so any exported range is the sum of its months.
+  const monthOf = (value) => String(value || '').slice(0, 7);
+  const ledgerMonths = new Set(
+    feeSourceLines.filter(l => l.source === 'etsy_api_ledger').map(l => monthOf(l.transaction_date))
+  );
+  const orderMonthById = new Map(etsyOnlineOrders.map((o) => [o.order_id, monthOf(o.sale_date)]));
+  const estimatedOrderFees = periodOrderFees.filter(f => !ledgerMonths.has(orderMonthById.get(f.order_id)));
+  const hasOrderFees = estimatedOrderFees.length > 0;
+
+  const ledgerFeeTotal = (feeType) => feeSourceLines
+    .filter(l => l.section === 'fees' && l.fee_type === feeType && l.source === 'etsy_api_ledger')
+    .reduce((sum, l) => sum + Math.abs(toNum(l.amount)), 0);
+
+  const statementFeeTotal = (feeType) => feeSourceLines
+    .filter(l => l.section === 'fees' && l.fee_type === feeType && l.source !== 'etsy_api_ledger')
+    .reduce((sum, l) => sum + Math.abs(toNum(l.amount)), 0);
+
+  const feeCategory = (feeType, orderFeeField) =>
+    ledgerFeeTotal(feeType) + (hasOrderFees
+      ? estimatedOrderFees.reduce((sum, f) => sum + toNum(f[orderFeeField]), 0)
+      : hasStatementFees ? statementFeeTotal(feeType) : hasFeeRecords ? sumGrossFees(feeType) : 0);
+
   // 1) Listing fees
-  const etsyListingFees = hasOrderFees
-    ? periodOrderFees.reduce((sum, f) => sum + toNum(f.listing_fees), 0)
-    : hasStatementFees
-    ? stmtFeeLines.filter(l => l.fee_type === 'listing').reduce((sum, l) => sum + Math.abs(toNum(l.amount)), 0)
-    : hasFeeRecords ? sumGrossFees('listing') : 0;
+  const etsyListingFees = feeCategory('listing', 'listing_fees');
 
   // 2) Transaction fees
-  const etsyTransactionFees = hasOrderFees
-    ? periodOrderFees.reduce((sum, f) => sum + toNum(f.transaction_fees), 0)
-    : hasStatementFees
-    ? stmtFeeLines.filter(l => l.fee_type === 'transaction').reduce((sum, l) => sum + Math.abs(toNum(l.amount)), 0)
-    : hasFeeRecords ? sumGrossFees('transaction') : 0;
+  const etsyTransactionFees = feeCategory('transaction', 'transaction_fees');
 
   // 3) Processing fees
-  const etsyProcessingFees = hasOrderFees
-    ? periodOrderFees.reduce((sum, f) => sum + toNum(f.processing_fees), 0)
-    : hasStatementFees
-    ? stmtFeeLines.filter(l => l.fee_type === 'processing').reduce((sum, l) => sum + Math.abs(toNum(l.amount)), 0)
-    : hasFeeRecords ? sumGrossFees('processing') : 0;
+  const etsyProcessingFees = feeCategory('processing', 'processing_fees');
 
   // 4) Other fees
-  const otherFees = hasOrderFees
-    ? periodOrderFees.reduce((sum, f) => sum + toNum(f.other_fees), 0)
-    : hasStatementFees
-    ? stmtFeeLines.filter(l => l.fee_type === 'other_fee').reduce((sum, l) => sum + Math.abs(toNum(l.amount)), 0)
-    : hasFeeRecords ? sumGrossFees('other_fee') : 0;
+  const otherFees = feeCategory('other_fee', 'other_fees');
 
-  // 5) Share & Save credits (negative — reduces fees)
-  const shareSaveRefunds = hasOrderFees
+  // 5) Share & Save credits (negative — reduces fees). The ledger does not itemise
+  // these, so the per-order record stays the source whenever one exists.
+  const shareSaveRefunds = periodOrderFees.length > 0
     ? -periodOrderFees.reduce((sum, f) => sum + toNum(f.share_save_credit), 0)
     : hasStatementFees
     ? stmtFeeLines.filter(l => l.fee_type === 'share_save_credit').reduce((sum, l) => sum - Math.abs(toNum(l.amount)), 0)
     : hasFeeRecords ? -sumFeeCredits('share_save_credit') : 0;
 
-  // 6) Fee credits (positive amounts, excluding share_save_credit)
+  // 6) Fee credits (positive amounts in the fees section, excluding share_save_credit).
+  // Ads-section credits are netted inside marketing below, so counting them here would
+  // subtract them twice.
   const feeCredits = hasStatementFees
-    ? [...stmtFeeLines, ...stmtAdsLines].filter(l => toNum(l.amount) > 0 && l.fee_type !== 'share_save_credit')
+    ? stmtFeeLines.filter(l => toNum(l.amount) > 0 && l.fee_type !== 'share_save_credit')
       .reduce((sum, l) => sum + toNum(l.amount), 0)
     : hasFeeRecords
     ? periodFees.filter(f => toNum(f.amount) > 0 && f.fee_type !== 'share_save_credit')
       .reduce((sum, f) => sum + toNum(f.amount), 0)
     : 0;
 
+  // Ads-section amounts are signed (charges negative, credits positive); netting them
+  // keeps marketing equal to what Etsy actually charged.
+  const netAdsSection = (feeType) =>
+    stmtAdsLines.filter(l => l.fee_type === feeType).reduce((sum, l) => sum - toNum(l.amount), 0);
+
   // 7) Etsy Ads
   const etsyAds = hasStatementFees
-    ? stmtAdsLines.filter(l => l.fee_type === 'etsy_ads').reduce((sum, l) => sum + Math.abs(toNum(l.amount)), 0)
+    ? netAdsSection('etsy_ads')
     : hasFeeRecords ? sumGrossFees('etsy_ads') : 0;
 
   // 8) Offsite Ads
   const etsyOffsiteAds = hasStatementFees
-    ? stmtAdsLines.filter(l => l.fee_type === 'offsite_ads').reduce((sum, l) => sum + Math.abs(toNum(l.amount)), 0)
+    ? netAdsSection('offsite_ads')
     : hasFeeRecords ? sumGrossFees('offsite_ads') : 0;
 
   // 9) Etsy Plus Subscription
-  const etsyPlusSubscription = stmtAdsLines
-    .filter(l => l.fee_type === 'etsy_plus_subscription')
-    .reduce((sum, l) => sum + Math.abs(toNum(l.amount)), 0);
+  const etsyPlusSubscription = netAdsSection('etsy_plus_subscription');
 
   // 10) Etsy Shipping (labels)
   const stmtShippingLines = periodStatementLines.filter(l => l.section === 'shipping');

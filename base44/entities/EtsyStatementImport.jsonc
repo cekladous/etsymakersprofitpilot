@@ -10,6 +10,15 @@
       "type": "string",
       "description": "Unique import identifier"
     },
+    "source": {
+      "type": "string",
+      "enum": [
+        "csv",
+        "etsy_api_ledger"
+      ],
+      "default": "csv",
+      "description": "How this period's lines arrived: an uploaded statement CSV, or Etsy's payment-account ledger pulled by the API sync"
+    },
     "statement_month": {
       "type": "string",
       "description": "YYYY-MM format of statement period"

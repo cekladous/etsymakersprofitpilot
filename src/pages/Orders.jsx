@@ -499,11 +499,23 @@ export default function Orders() {
   const totalFees = etsyFees + marketingTotal + shippingFeesTotal;
   // Fee breakdown: use OrderFee (per-order split) for listing/transaction/processing/share_save/other,
   // and statement lines for shop-level items (etsy_ads, offsite_ads, shipping, postage).
+  // Etsy's own ledger lines carry actual amounts; per-order estimates are only used
+  // for a period that has no actual lines.
+  const usesLedgerFeeLines = statementPeriodLines.some(l => l.source === 'etsy_api_ledger');
+  // Charges only: credits are shown on their own line, exactly as the aggregator does
+  const statementFeeSum = (feeType) => statementPeriodLines
+    .filter(l => l.section === 'fees' && l.fee_type === feeType && (l.amount || 0) < 0)
+    .reduce((s, l) => s + Math.abs(l.amount || 0), 0);
   const feeBreakdown = {
-    listing: relevantOrderFees.reduce((s, f) => s + (f.listing_fees || 0), 0)
-      || statementPeriodLines.filter(l => l.section === 'fees' && l.fee_type === 'listing').reduce((s, l) => s + -(l.amount || 0), 0),
-    transaction: relevantOrderFees.reduce((s, f) => s + (f.transaction_fees || 0), 0),
-    processing: relevantOrderFees.reduce((s, f) => s + (f.processing_fees || 0), 0),
+    listing: usesLedgerFeeLines
+      ? statementFeeSum('listing')
+      : (relevantOrderFees.reduce((s, f) => s + (f.listing_fees || 0), 0) || statementFeeSum('listing')),
+    transaction: usesLedgerFeeLines
+      ? statementFeeSum('transaction')
+      : relevantOrderFees.reduce((s, f) => s + (f.transaction_fees || 0), 0),
+    processing: usesLedgerFeeLines
+      ? statementFeeSum('processing')
+      : relevantOrderFees.reduce((s, f) => s + (f.processing_fees || 0), 0),
     etsy_ads: statementPeriodLines.filter(l => l.section === 'ads' && l.fee_type === "etsy_ads").reduce((s, l) => s + -(l.amount || 0), 0),
     offsite_ads: statementPeriodLines.filter(l => l.section === 'ads' && l.fee_type === "offsite_ads").reduce((s, l) => s + -(l.amount || 0), 0),
     shipping: statementPeriodLines.filter(l => l.section === 'shipping' && l.fee_type === "shipping_label").reduce((s, l) => s + -(l.amount || 0), 0),
@@ -512,8 +524,10 @@ export default function Orders() {
     etsy_plus_subscription: statementPeriodLines
       .filter(l => l.section === 'ads' && l.fee_type === 'etsy_plus_subscription')
       .reduce((s, l) => s + -(l.amount || 0), 0),
-    other: relevantOrderFees.reduce((s, f) => s + (f.other_fees || 0), 0)
-      + statementPeriodLines.filter(l => l.section === 'ads' && !["etsy_ads","offsite_ads","etsy_plus_subscription"].includes(l.fee_type)).reduce((s, l) => s + -(l.amount || 0), 0),
+    other: usesLedgerFeeLines
+      ? statementFeeSum('other_fee')
+      : (relevantOrderFees.reduce((s, f) => s + (f.other_fees || 0), 0)
+        + statementPeriodLines.filter(l => l.section === 'ads' && !["etsy_ads","offsite_ads","etsy_plus_subscription"].includes(l.fee_type)).reduce((s, l) => s + -(l.amount || 0), 0)),
   };
 
   // Total Net Earnings (internal profit): item revenue + shipping - discounts - refunds - Etsy Fees - Marketing
@@ -576,10 +590,11 @@ export default function Orders() {
     return deposits;
   }, [transfers, dateRange, timeRange]);
 
-  // Share & Save credits reduce total fees, not increase them
+  // Credits (positive amounts) reduce total fees; charges add to them
   const totalAllFees = filteredFees.reduce((sum, f) => {
     const amt = f.amount || 0;
-    return sum + (f.fee_type === 'share_save_credit' ? -Math.abs(amt) : Math.abs(amt));
+    if (f.fee_type === 'share_save_credit') return sum - Math.abs(amt);
+    return sum + (amt > 0 ? -amt : Math.abs(amt));
   }, 0);
   const totalDeposits = etsyDeposits.reduce((sum, d) => sum + (d.amount || 0), 0);
 
@@ -1614,7 +1629,7 @@ export default function Orders() {
            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
              <h3 className="font-semibold text-blue-900 mb-2">About Fees & Charges</h3>
              <p className="text-sm text-blue-800">
-               This tab shows all individual fee line items from your Etsy statement imports, including order-specific fees (transaction, processing, ads) and general shop charges not tied to specific orders. The "Orders" tab shows only fees directly associated with each sale.
+               This tab shows all individual fee line items — pulled automatically from your Etsy payment ledger every hour, plus any Etsy statement you import — including order-specific fees (transaction, processing) and general shop charges not tied to a specific order (Etsy Ads, Etsy Plus, listing fees, credits). A month covered by an imported statement uses the statement and ignores the ledger copy, so nothing is counted twice.
              </p>
            </div>
 

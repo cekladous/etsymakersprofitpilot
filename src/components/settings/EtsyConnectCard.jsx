@@ -104,6 +104,9 @@ export default function EtsyConnectCard() {
   const lastSync = connection?.last_sync_at
     ? new Date(connection.last_sync_at).toLocaleString()
     : null;
+  const lastLedgerSync = connection?.last_ledger_sync_at
+    ? new Date(connection.last_ledger_sync_at).toLocaleString()
+    : null;
 
   return (
     <Card className="border-stone-200">
@@ -140,8 +143,17 @@ export default function EtsyConnectCard() {
               {lastSync && (
                 <p>Last sync: <span className="font-medium">{lastSync}</span> — {connection.last_imported_count ?? 0} new order(s).</p>
               )}
+              {lastLedgerSync && (
+                <p>
+                  Fees &amp; marketing: <span className="font-medium">{lastLedgerSync}</span> — {connection.ledger_last_count ?? 0} ledger line(s)
+                  from Etsy Ads, Etsy Plus, listing fees and credits.
+                </p>
+              )}
               {connection.last_error && (
                 <p className="text-red-600">Last error: {connection.last_error}</p>
+              )}
+              {connection.ledger_last_error && (
+                <p className="text-red-600">Ledger error: {connection.ledger_last_error}</p>
               )}
             </div>
             <div className="flex gap-2">
@@ -161,8 +173,9 @@ export default function EtsyConnectCard() {
           <>
             <p className="text-sm text-stone-600">
               Connect <strong>your own</strong> Etsy shop once and Profit Pilot pulls new orders
-              automatically every hour — no more monthly CSV uploads. Fees are estimated from your
-              configured rates, and expected deposits are derived from your net sales.
+              automatically every hour — no more monthly CSV uploads. Etsy Ads, the Etsy Plus
+              subscription, listing and renewal fees and fee credits are read straight from your
+              Etsy payment ledger, so monthly statements are optional.
             </p>
             <div className="bg-stone-50 rounded-lg p-3 space-y-2 text-xs text-stone-600">
               <p className="font-semibold text-stone-700">How it works:</p>

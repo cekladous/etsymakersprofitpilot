@@ -10,6 +10,15 @@
       "type": "string",
       "description": "Reference to EtsyStatementImport"
     },
+    "source": {
+      "type": "string",
+      "enum": [
+        "csv",
+        "etsy_api_ledger"
+      ],
+      "default": "csv",
+      "description": "Where this line came from: a statement CSV import, or Etsy's payment-account ledger pulled by the API sync"
+    },
     "line_uid": {
       "type": "string",
       "description": "Unique stable key: hash of date+type+amount+desc+order_id"
