@@ -58,6 +58,12 @@ export default function OrderDetailSheet({ order, orderFees, settings, open, onO
     }).format(amount);
   };
 
+  // A Square payment can be a partial payment (deposit) against the order.
+  const squareBalance = Math.max(
+    0,
+    (order.order_total || 0) - (order.square_payment_amount || 0) - (order.square_adjustment_amount || 0)
+  );
+
   // Net Earnings = (order_value + shipping_charged - discount_amount) - per_order_fees
   // Per-order fees = transaction + processing - share_save_credit (matches Etsy's "You earned")
   // Shop-level costs (listing, ads, shipping labels) are NOT shown per-order.
@@ -163,6 +169,15 @@ export default function OrderDetailSheet({ order, orderFees, settings, open, onO
                       <p className="font-medium text-stone-900">{formatCurrency(order.square_adjustment_amount || 0)}</p>
                     </div>
                   </div>
+                  {squareBalance > 0.01 && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
+                      <p className="text-xs text-amber-700">Balance outstanding (not yet collected)</p>
+                      <p className="font-semibold text-amber-900">{formatCurrency(squareBalance)}</p>
+                      <p className="text-[11px] text-amber-700 mt-0.5">
+                        The Square payment was a partial payment against this order.
+                      </p>
+                    </div>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"
