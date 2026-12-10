@@ -6,6 +6,16 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { createPageUrl } from "../utils";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Users, FileText, Calculator, Inbox } from "lucide-react";
 import TodayStrip from "@/components/home/TodayStrip";
 import WorkRow from "@/components/home/WorkRow";
@@ -48,6 +58,7 @@ export default function Welcome() {
   const [greeting, setGreeting] = useState("Good evening");
   const [tab, setTab] = useState("todo");
   const [openOrder, setOpenOrder] = useState(null);
+  const [confirmShip, setConfirmShip] = useState(null);
 
   useEffect(() => {
     const hour = new Date().getHours();
@@ -170,7 +181,7 @@ export default function Welcome() {
       key={item.key}
       item={item}
       onOpen={openItem}
-      onShip={(target) => markShipped.mutate(target)}
+      onShip={(target) => setConfirmShip(target)}
       shipping={markShipped.isPending}
     />
   );
@@ -198,7 +209,7 @@ export default function Welcome() {
       </header>
 
       <TodayStrip
-        shipToday={list.shipToday}
+        nextDue={list.nextDue}
         overdue={list.counts.overdue}
         owedTotal={list.owedTotal}
         onSelect={setTab}
@@ -271,6 +282,31 @@ export default function Welcome() {
           </Link>
         ))}
       </div>
+
+      <AlertDialog open={!!confirmShip} onOpenChange={(open) => !open && setConfirmShip(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mark as shipped?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmShip
+                ? `${confirmShip.title} for ${confirmShip.who}. This records the shipment here only, nothing is sent to Etsy.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-emerald-600 hover:bg-emerald-700"
+              onClick={() => {
+                if (confirmShip) markShipped.mutate(confirmShip);
+                setConfirmShip(null);
+              }}
+            >
+              Mark shipped
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <OrderDetailSheet
         order={openOrder}

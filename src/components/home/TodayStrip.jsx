@@ -7,12 +7,14 @@ const money = (value) =>
 const ICON_TONES = {
   rose: "bg-rose-50 text-rose-600",
   amber: "bg-amber-50 text-amber-600",
+  plain: "bg-stone-100 text-stone-500",
   calm: "bg-stone-100 text-stone-400",
 };
 
 const VALUE_TONES = {
   rose: "text-rose-700",
   amber: "text-amber-800",
+  plain: "text-stone-900",
   calm: "text-stone-500 font-medium",
 };
 
@@ -39,15 +41,17 @@ function Chip({ icon: Icon, label, value, tone, onClick }) {
  * The only three things that are genuinely about today, as one quiet strip
  * rather than cards. Each one opens the filtered view of the list below.
  */
-export default function TodayStrip({ shipToday, overdue, owedTotal, onSelect }) {
+export default function TodayStrip({ nextDue, overdue, owedTotal, onSelect }) {
   return (
     <div className="mt-5 grid grid-cols-1 divide-y divide-stone-100 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
       <Chip
         icon={Truck}
-        label="To ship today"
-        value={shipToday > 0 ? `${shipToday} order${shipToday === 1 ? "" : "s"}` : "Nothing due"}
-        tone={shipToday > 0 ? "amber" : "calm"}
-        onClick={() => onSelect("today")}
+        label="Next due"
+        value={nextDue ? `${nextDue.when} · ${nextDue.title}` : "Nothing due"}
+        tone={
+          nextDue ? (nextDue.state === "overdue" ? "rose" : nextDue.state === "today" ? "amber" : "plain") : "calm"
+        }
+        onClick={() => onSelect(nextDue ? nextDue.state : "todo")}
       />
       <Chip
         icon={Clock}

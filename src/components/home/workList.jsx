@@ -58,6 +58,21 @@ function dueDateText(gap) {
   return `Due in ${dayWord(gap)}`;
 }
 
+/** The compact date word the strip uses: "Tomorrow", "In 2 days", "3 days overdue". */
+function whenText(gap) {
+  if (gap === null) return "No date";
+  if (gap < 0) return `${dayWord(-gap)} overdue`;
+  if (gap === 0) return "Today";
+  if (gap === 1) return "Tomorrow";
+  return `In ${dayWord(gap)}`;
+}
+
+/** The item name without its listing tail, short enough to sit in the strip. */
+function shortTitleOf(title) {
+  const first = String(title || "").split("|")[0].trim();
+  return first.length > 26 ? `${first.slice(0, 26).trim()}…` : first;
+}
+
 /** Most urgent first: dated rows by their date, then the longest wait, then value. */
 export function sortItems(list) {
   return [...list].sort((a, b) => {
@@ -103,8 +118,10 @@ export function buildWorkList({
       kind: "order",
       recordId: order.id,
       title: order.item || "Item name not recorded",
+      shortTitle: shortTitleOf(order.item || "Item name not recorded"),
       who: order.buyer_full_name || order.buyer_username || "Buyer name pending",
       dateText: shipDateText(gap),
+      when: whenText(gap),
       state,
       value: Number(order.order_total) || null,
       badgeLabel: state === "overdue" ? "Overdue" : state === "today" ? "Due today" : state === "week" ? "This week" : "To ship",
@@ -127,8 +144,10 @@ export function buildWorkList({
       kind: "invoice",
       recordId: invoice.id,
       title: invoice.project_name || invoice.invoice_number || "Invoice",
+      shortTitle: shortTitleOf(invoice.project_name || invoice.invoice_number || "Invoice"),
       who: invoice.customer_name || "No customer recorded",
       dateText: dueDateText(gap),
+      when: gap === null ? "No due date" : whenText(gap),
       state,
       value: balance,
       badgeLabel: state === "overdue" ? "Overdue" : Number(invoice.amount_paid) > 0.01 ? "Part paid" : "Unpaid",
@@ -146,8 +165,10 @@ export function buildWorkList({
       kind: "quote",
       recordId: quote.id,
       title: quote.project_name || quote.quote_number || "Quote",
+      shortTitle: shortTitleOf(quote.project_name || quote.quote_number || "Quote"),
       who: quote.customer_name || "No customer recorded",
       dateText: quote.age > 0 ? `Waiting ${dayWord(quote.age)}` : "Sent today",
+      when: quote.age > 0 ? `Waiting ${dayWord(quote.age)}` : "Sent today",
       state: "in_progress",
       value: Number(quote.total) || null,
       badgeLabel: "Waiting",
@@ -165,8 +186,10 @@ export function buildWorkList({
       kind: "material",
       recordId: material.id,
       title: material.name,
+      shortTitle: shortTitleOf(material.name),
       who: "Needed for work already accepted",
       dateText: "Below its reorder point",
+      when: "Needs reorder",
       state: "in_progress",
       value: null,
       badgeLabel: "Blocking",
@@ -254,13 +277,22 @@ export function buildWorkList({
     completed: items.length - open.length,
   };
 
+  // The soonest thing actually waiting, so the strip can never imply a free week.
+  // Dated work first (soonest wins, larger value breaks a tie), then undated work.
+  const dated = open
+    .filter((item) => item.sortDate)
+    .sort((a, b) =>
+      a.sortDate === b.sortDate ? (b.value || 0) - (a.value || 0) : a.sortDate < b.sortDate ? -1 : 1
+    );
+  const soonest = dated[0] || open[0] || null;
+  const nextDue = soonest ? { state: soonest.state, when: soonest.when, title: soonest.shortTitle } : null;
+
   return {
     items,
     open,
     owedItems,
     counts,
-    // Orders that must physically go out today.
-    shipToday: open.filter((item) => item.kind === "order" && item.state === "today").length,
+    nextDue,
     owedTotal: owed.total,
     materials,
   };
