@@ -141,6 +141,19 @@ export function aggregateFinancials(data, dateRange) {
       return lineImport && lineImport.status !== 'replaced';
     });
 
+  // A month that has a statement CSV is owned by the statement: the Etsy API ledger's
+  // copy of that month is dropped, never added. Every figure below that reads statement
+  // lines uses this filtered set, so the two import routes can never double count a
+  // sale line, a refund, a tax credit or a fee.
+  const statementOwnedMonths = new Set(
+    periodStatementLines
+      .filter(l => l.source !== 'etsy_api_ledger' && l.transaction_date)
+      .map(l => String(l.transaction_date).slice(0, 7))
+  );
+  const feeLines = periodStatementLines.filter(
+    l => l.source !== 'etsy_api_ledger' || !statementOwnedMonths.has(String(l.transaction_date || '').slice(0, 7))
+  );
+
   // All Etsy orders in period — no deduplication. The EtsyOrder entity is the single
   // source of truth for order-level revenue (matches the Etsy Sales tab exactly).
   // Statement lines are only used for fees and for unlinked sales (no matching order).
@@ -161,14 +174,8 @@ export function aggregateFinancials(data, dateRange) {
   // uploaded statement CSV or from the Etsy payment-account ledger pulled by the API
   // sync. A month that has a statement import stays statement-owned; ledger lines for
   // that month are ignored, so a month present in both is never counted twice.
-  const statementOwnedMonths = new Set(
-    periodStatementLines
-      .filter(l => l.source !== 'etsy_api_ledger' && l.transaction_date)
-      .map(l => String(l.transaction_date).slice(0, 7))
-  );
-  const feeLines = periodStatementLines.filter(
-    l => l.source !== 'etsy_api_ledger' || !statementOwnedMonths.has(String(l.transaction_date || '').slice(0, 7))
-  );
+  // feeLines is that statement-owned set, built above. Sales, refunds and tax credits
+  // read it too, so neither import route can be counted twice.
 
   // Exclude "Buyer Fee" type lines (e.g. Colorado Retail Delivery Fee) from seller fees —
   // these are buyer-paid fees already captured as sales deductions in the revenue calc
@@ -215,7 +222,7 @@ export function aggregateFinancials(data, dateRange) {
   // Add sales from statement lines (for orders that were excluded due to deduplication)
   // Only count actual Sale-type lines — "Payment"/"Card Payment" lines in the orders
   // section are payment processing entries, not sales revenue.
-  const etsySalesFromStatementLines = periodStatementLines
+  const etsySalesFromStatementLines = feeLines
     .filter(line => line.category === 'sale' && line.type === 'Sale' && !line.source_etsy_order_id)
     .reduce((sum, line) => sum + toNumber(line.amount), 0);
 
@@ -228,7 +235,7 @@ export function aggregateFinancials(data, dateRange) {
   // CO Retail Delivery Fee (government-mandated, excluded from net sales). Only what
   // Etsy actually charged as a buyer-paid fee — its own "Buyer Fee" statement lines.
   // Never an arithmetic leftover from an order's other fields.
-  const coRetailDeliveryFee = periodStatementLines
+  const coRetailDeliveryFee = feeLines
     .filter(l => String(l.type || "").toLowerCase() === "buyer fee")
     .reduce((sum, l) => sum + Math.abs(toNumber(l.amount)), 0);
 
@@ -242,13 +249,13 @@ export function aggregateFinancials(data, dateRange) {
 
   // Statement-line refunds: "Refund for Order" type lines in the refunds section.
   // Used when the refunded order isn't in EtsyOrder data (only exists in the statement).
-  const refundsFromStatementLines = periodStatementLines
+  const refundsFromStatementLines = feeLines
     .filter(l => l.section === 'refunds' && l.type === 'Refund')
     .reduce((sum, l) => sum + Math.abs(toNumber(l.amount)), 0);
 
   // Sales tax credit from refunds (e.g., "Refund to buyer for sales tax").
   // This is a credit TO the seller (they get back the tax they remitted), increasing net sales.
-  const salesTaxCreditFromRefunds = periodStatementLines
+  const salesTaxCreditFromRefunds = feeLines
     .filter(l => l.section === 'refunds' && l.type === 'Tax' && toNumber(l.amount) > 0)
     .reduce((sum, l) => sum + toNumber(l.amount), 0);
 

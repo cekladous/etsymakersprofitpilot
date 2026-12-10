@@ -56,8 +56,21 @@ export default function StatementSummary({ user }) {
   const fmt = (v) => `$${(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 
   const summary = useMemo(() => {
-    const lines = statementLines;
-    const etsyOnlyOrders = orders.filter(o => !isSquareInPersonOrder(o)); // Exclude Square/in-person sales (not on Etsy statement)
+    // A month that has a statement CSV is owned by the statement: the Etsy API ledger's
+    // copy of that month is dropped, never added. Same rule the Dashboard applies, so
+    // fees and marketing read the statement instead of counting both routes.
+    const csvLines = statementLines.filter(l => l.source !== 'etsy_api_ledger');
+    const lines = csvLines.length > 0 ? csvLines : statementLines;
+    const allEtsyOrders = orders.filter(o => !isSquareInPersonOrder(o)); // Exclude Square/in-person sales (not on Etsy statement)
+
+    // Sales on the statement are its own sale rows. An order record with no sale row
+    // (an Etsy API receipt the statement never carried) is not this month's statement
+    // sales, so it must not inflate the reconciliation.
+    const saleLines = lines.filter(l => l.section === 'orders' && l.type === 'Sale');
+    const saleOrderIds = new Set(saleLines.map(l => String(l.order_id || '')).filter(Boolean));
+    const etsyOnlyOrders = saleLines.length > 0
+      ? allEtsyOrders.filter(o => saleOrderIds.has(String(o.order_id)))
+      : allEtsyOrders;
 
     // Gross sales from EtsyOrder records (order_total, before refunds)
     const grossSalesBeforeRefunds = etsyOnlyOrders.reduce((s, o) => s + (o.order_total || 0), 0);
@@ -82,14 +95,20 @@ export default function StatementSummary({ user }) {
     const coRetailDeliveryFee = lines
       .filter(l => String(l.type || '').toLowerCase() === 'buyer fee')
       .reduce((s, l) => s + Math.abs(l.amount || 0), 0);
-    // Net sales from the orders themselves: discount applied once (source-aware) and
-    // tax/buyer-paid fees excluded, so it matches Etsy's Sales figure.
-    const netSales = etsyOnlyOrders.reduce((s, o) => s + orderNetSales(o), 0) - periodRefunds + salesTaxCreditFromRefunds;
+    // Net sales read from the statement's own sale rows: gross, less the sales tax and
+    // buyer-paid fee those rows carry, less refunds, plus the tax refunded back. With
+    // no statement rows, fall back to the order records.
+    const netSales = saleLines.length > 0
+      ? grossSalesBeforeRefunds - salesTax - coRetailDeliveryFee - periodRefunds + salesTaxCreditFromRefunds
+      : etsyOnlyOrders.reduce((s, o) => s + orderNetSales(o), 0) - periodRefunds + salesTaxCreditFromRefunds;
 
-    const feeLines = lines.filter(l => l.section === 'fees');
+    // Buyer-paid fees are already deducted from net sales, and a Marketing-typed row
+    // Etsy files in the fees section is an ads credit: both sit outside the fees
+    // subtotal so the card matches the statement's own split.
+    const feeLines = lines.filter(l => l.section === 'fees' && l.type !== 'Buyer Fee' && l.type !== 'Marketing');
     const feesTotal = feeLines.reduce((s, l) => s + (l.amount || 0), 0);
 
-    const marketingLines = lines.filter(l => l.section === 'ads');
+    const marketingLines = lines.filter(l => l.section === 'ads' || l.type === 'Marketing');
     const marketingTotal = marketingLines.reduce((s, l) => s + (l.amount || 0), 0);
 
     const shippingLines = lines.filter(l => l.section === 'shipping');
