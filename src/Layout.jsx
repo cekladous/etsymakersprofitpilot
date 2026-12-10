@@ -157,7 +157,7 @@ export default function Layout({ children, currentPageName }) {
                 />
                 {item.name}
                 {isActive && (
-                  <ChevronRight className="w-4 h-4 ml-auto text-[hsl(var(--theme-primary-text-2))]" />
+                  <ChevronRight className="w-4 h-4 ml-auto text-[hsl(var(--theme-primary-text-1))] dark:text-[hsl(var(--theme-primary-text-2))]" />
                 )}
               </Link>
             );

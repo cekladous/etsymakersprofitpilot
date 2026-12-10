@@ -51,7 +51,8 @@
     --destructive-foreground: 40 23% 97.5%;
 
     --border: 36 10% 90%;
-    --input: 36 8% 88%;
+    /* A control boundary has to be visible: 3.26 on white, was 1.31. */
+    --input: 36 6% 55%;
     --ring: 43.5 45% 57.6%;
 
     --chart-1: 43.5 45% 57.6%;
@@ -242,6 +243,71 @@
   .bg-emerald-100.text-emerald-600,
   .bg-emerald-100.text-emerald-700 {
     color: #6e5518;
+  }
+
+  /* ---------------------------------------------------------------------------
+   * Light-mode text contrast, measured against the rendered surface
+   * (WCAG 2.1, sRGB, relative luminance).
+   *
+   * Brand gold #C4A962 measures 2.17 on cream and 2.28 on white, so it fills,
+   * strokes and draws icons and never carries text on a light surface. Where
+   * the design needs gold-flavoured text, the deep gold #6E5518 is used:
+   * 6.71 on cream, 6.59 on the gold tint, 5.72 on the deeper tint, 7.06 on white.
+   *
+   * Warm grey #6B6B6B stays the secondary text colour: 5.06 on cream, 5.33 on
+   * white, 4.77 on the secondary panel. The lighter stone steps are border and
+   * icon tints, so they are lifted to that warm grey wherever they carry text.
+   * Light grey #E8E6E3 is never text.
+   *
+   * Amber 600 (3.19 on white) lifts to amber 700 (5.05), rose 600 (4.70) to
+   * #BE123C (6.29), green 600 (3.30) to green 700 (5.05).
+   *
+   * Every rule here is scoped to light mode: on charcoal the gold and the light
+   * steps already clear 6:1 and must stay exactly as they are.
+   * ------------------------------------------------------------------------- */
+  html:not(.dark) .text-emerald-600,
+  html:not(.dark) .text-emerald-700,
+  html:not(.dark) .hover\:text-emerald-600:hover,
+  html:not(.dark) .hover\:text-emerald-700:hover {
+    color: #6e5518;
+  }
+
+  /* A gold fill carries charcoal, never cream: cream on gold is 1.6. */
+  html:not(.dark) .bg-emerald-500,
+  html:not(.dark) .bg-emerald-600,
+  html:not(.dark) .bg-emerald-700 {
+    color: #2d2d2d;
+  }
+
+  html:not(.dark) :is(.bg-emerald-500, .bg-emerald-600, .bg-emerald-700) .text-white {
+    color: #2d2d2d;
+  }
+
+  html:not(.dark) .text-stone-300,
+  html:not(.dark) .text-stone-400 {
+    color: #6b6b6b;
+  }
+
+  /* Except inside a deliberately dark panel, where the light steps are right. */
+  html:not(.dark) :is(.bg-stone-700, .bg-stone-800, .bg-stone-900, .bg-stone-950).text-stone-300,
+  html:not(.dark) :is(.bg-stone-700, .bg-stone-800, .bg-stone-900, .bg-stone-950).text-stone-400,
+  html:not(.dark) :is(.bg-stone-700, .bg-stone-800, .bg-stone-900, .bg-stone-950) .text-stone-300,
+  html:not(.dark) :is(.bg-stone-700, .bg-stone-800, .bg-stone-900, .bg-stone-950) .text-stone-400 {
+    color: #b3aca4;
+  }
+
+  html:not(.dark) .text-amber-600,
+  html:not(.dark) .hover\:text-amber-600:hover {
+    color: #b45309;
+  }
+
+  html:not(.dark) .text-rose-600,
+  html:not(.dark) .hover\:text-rose-600:hover {
+    color: #be123c;
+  }
+
+  html:not(.dark) .text-green-600 {
+    color: #15803d;
   }
 }
 
