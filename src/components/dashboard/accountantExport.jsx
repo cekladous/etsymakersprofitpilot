@@ -104,3 +104,27 @@ export async function downloadAccountantReport({ start, end, label, fileFormat }
   link.click();
   URL.revokeObjectURL(url);
 }
+
+export async function downloadAccountantWorkbook({ startYear, endYear }) {
+  const response = await base44.functions.invoke("buildAccountantWorkbook", {
+    startYear,
+    endYear,
+    encoding: "base64",
+  });
+
+  const data = response?.data;
+  if (!data?.base64) {
+    throw new Error(data?.error || "Could not build the workbook.");
+  }
+
+  const bytes = Uint8Array.from(atob(data.base64), (char) => char.charCodeAt(0));
+  const blob = new Blob([bytes], {
+    type: data.mime || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = data.filename || `accountant-workbook-${startYear}-${endYear}.xlsx`;
+  link.click();
+  URL.revokeObjectURL(url);
+}

@@ -13,11 +13,13 @@ import {
 import { Download, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { useFeatureAccess } from "@/components/shared/useFeatureAccess";
-import { EXPORT_PRESETS, resolveRange, downloadAccountantReport } from "./accountantExport";
+import { EXPORT_PRESETS, resolveRange, downloadAccountantReport, downloadAccountantWorkbook } from "./accountantExport";
 
 const today = new Date();
 const firstOfMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`;
 const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+const currentYear = today.getFullYear();
+const yearOptions = Array.from({ length: currentYear - 2018 }, (_, i) => String(currentYear - i));
 
 export default function AccountantExportCard() {
   const { toast } = useToast();
@@ -27,6 +29,9 @@ export default function AccountantExportCard() {
   const [customEnd, setCustomEnd] = useState(todayValue);
   const [fileFormat, setFileFormat] = useState("xlsx");
   const [downloading, setDownloading] = useState(false);
+  const [fromYear, setFromYear] = useState(String(currentYear - 4));
+  const [toYear, setToYear] = useState(String(currentYear));
+  const [building, setBuilding] = useState(false);
 
   const handleDownload = async () => {
     const range = resolveRange(preset, customStart, customEnd);
@@ -46,6 +51,26 @@ export default function AccountantExportCard() {
       });
     } finally {
       setDownloading(false);
+    }
+  };
+
+  const handleWorkbook = async () => {
+    if (Number(fromYear) > Number(toYear)) {
+      toast({ title: "Check the years", description: "The first year must be before the last year.", variant: "destructive" });
+      return;
+    }
+    setBuilding(true);
+    try {
+      await downloadAccountantWorkbook({ startYear: Number(fromYear), endYear: Number(toYear) });
+      toast({ title: "Workbook downloaded", description: `${fromYear} to ${toYear} is ready to send.` });
+    } catch (error) {
+      toast({
+        title: "Download failed",
+        description: error.message || "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setBuilding(false);
     }
   };
 
@@ -125,6 +150,59 @@ export default function AccountantExportCard() {
               <Download className="w-4 h-4 mr-2" />
             )}
             {downloading ? "Preparing file" : "Download report"}
+          </Button>
+        </div>
+
+        <div className="border-t border-stone-200 dark:border-stone-700 pt-4 space-y-3">
+          <div>
+            <p className="text-sm font-medium text-stone-800 dark:text-stone-100">Full accountant workbook</p>
+            <p className="text-xs text-stone-500 mt-0.5">
+              Every year you choose, with the profit and loss by month and by year, a transaction log behind every
+              figure, and a reconciliation to Etsy, Square and the 1099-K.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="workbook-from" className="text-xs text-stone-600">From year</Label>
+              <Select value={fromYear} onValueChange={setFromYear}>
+                <SelectTrigger id="workbook-from" className="h-10">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {yearOptions.map((year) => (
+                    <SelectItem key={year} value={year}>{year}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="workbook-to" className="text-xs text-stone-600">To year</Label>
+              <Select value={toYear} onValueChange={setToYear}>
+                <SelectTrigger id="workbook-to" className="h-10">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {yearOptions.map((year) => (
+                    <SelectItem key={year} value={year}>{year}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <Button
+            onClick={handleWorkbook}
+            disabled={building || !reportCsvExport}
+            variant="outline"
+            className="w-full sm:w-auto"
+          >
+            {building ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <Download className="w-4 h-4 mr-2" />
+            )}
+            {building ? "Building workbook" : reportCsvExport ? "Download workbook" : "Workbook (Pro)"}
           </Button>
         </div>
       </CardContent>
