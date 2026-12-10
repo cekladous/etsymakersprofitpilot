@@ -443,15 +443,15 @@ export default function Expenses() {
 
   // Calculate date range
   const dateRange = useMemo(() => {
-    if (timeRange === "all") {
-      return null;
-    }
-    
     let start, end;
-    
+
+    // Explicit dates from a drill-down always win, even when the link also carries a
+    // range label: clicking into a figure must open that figure's slice, never everything.
     if (customStartDate && customEndDate) {
       start = customStartDate;
       end = customEndDate;
+    } else if (timeRange === "all") {
+      return null;
     } else if (timeRange === "month") {
       start = startOfMonth(selectedDate);
       end = endOfMonth(selectedDate);

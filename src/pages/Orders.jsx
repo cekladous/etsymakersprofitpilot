@@ -460,7 +460,20 @@ export default function Orders() {
   // so KPI cards and reconciliation summary stay consistent with the table.
   const isSearchActive = Object.values(columnFilters).some(v => v !== "" && v !== null && v !== undefined);
   const statementPeriodLines = useMemo(() => {
-    let lines = statementLines;
+    // A month covered by an imported statement is read from the statement, and Etsy's
+    // ledger copy of those same charges is ignored, so nothing is counted twice. This
+    // is the rule the tab has always described in its own copy, and the one the
+    // financial aggregator and the accountant workbook already apply; without it the
+    // cards summed both copies and overstated every fee category in those months.
+    const statementOwnedMonths = new Set(
+      statementLines
+        .filter(l => l.source !== 'etsy_api_ledger' && l.transaction_date)
+        .map(l => String(l.transaction_date).slice(0, 7))
+    );
+    let lines = statementLines.filter(l =>
+      l.source !== 'etsy_api_ledger' ||
+      !statementOwnedMonths.has(String(l.transaction_date || '').slice(0, 7))
+    );
     if (dateRange) {
       lines = lines.filter(l => {
         if (!l.transaction_date) return false;
