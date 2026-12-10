@@ -9,14 +9,15 @@ import { Square, CheckCircle2, Link2, Loader2, ShieldCheck, RefreshCw, AlertTria
 import { useToast } from "@/components/ui/use-toast";
 import { format } from "date-fns";
 
-// Scopes the payment sync depends on. A connection granted before the sync
-// existed lacks them, so we ask the seller to reconnect.
-const REQUIRED_SCOPES = ["PAYMENTS_READ", "ORDERS_READ", "INVOICES_READ", "CUSTOMERS_READ", "MERCHANT_PROFILE_READ"];
-
-const hasRequiredScopes = (connection) => {
-  const granted = String(connection?.scopes || "").split(/[\s,]+/).filter(Boolean);
-  if (granted.length === 0) return false;
-  return REQUIRED_SCOPES.every((scope) => granted.includes(scope));
+// Square does not return granted scopes on the token exchange, so a connection's
+// stored `scopes` field is empty for every seller. What the token can actually
+// do is asked of Square directly instead (squareConnectionCheck).
+const CAPABILITY_LABELS = {
+  payments: "payments",
+  orders: "orders",
+  invoices: "invoices",
+  customers: "customers",
+  merchant: "your account profile",
 };
 
 export default function SquareConnectCard() {
@@ -37,6 +38,18 @@ export default function SquareConnectCard() {
         status: "active",
       });
       return conns && conns[0];
+    },
+  });
+
+  // Verified against Square itself rather than against the empty scopes field.
+  // A neutral or failed check never raises the warning.
+  const { data: capability } = useQuery({
+    queryKey: ["square-capability", connection?.id],
+    enabled: !!connection,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const res = await base44.functions.invoke("squareConnectionCheck", {});
+      return res.data || res;
     },
   });
 
@@ -166,7 +179,9 @@ export default function SquareConnectCard() {
   };
 
   const connected = !!connection;
-  const needsReconnect = connected && !hasRequiredScopes(connection);
+  const missing = connected && capability?.ok === false ? capability.missing || [] : [];
+  const needsReconnect = missing.length > 0;
+  const missingLabel = missing.map((key) => CAPABILITY_LABELS[key] || key).join(", ");
 
   return (
     <Card className="border-stone-200">
@@ -204,8 +219,8 @@ export default function SquareConnectCard() {
                 <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
                 <div className="space-y-2">
                   <p className="text-sm text-amber-900">
-                    This connection is missing the permissions the payment sync needs. Reconnect Square to grant
-                    payments, orders, invoices and customer read access.
+                    Square is refusing to let this connection read {missingLabel}. Reconnect Square to grant access
+                    so the payment sync can run.
                   </p>
                   <Button
                     size="sm"

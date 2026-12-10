@@ -40,6 +40,9 @@ export function sessionExpiredResponse() {
  */
 export async function requireUser(base44) {
   const user = await currentUser(base44);
-  if (!user) return { response: sessionExpiredResponse() };
+  if (!user) {
+    console.error("[authGate] rejected a call: no signed-in user (401 session_expired)");
+    return { response: sessionExpiredResponse() };
+  }
   return { user };
 }

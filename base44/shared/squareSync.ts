@@ -743,7 +743,7 @@ export async function syncLinkedJobPrice(base44, ownerUserId, invoice) {
  * invoices are left alone (the invoice webhook owns the paid transition).
  */
 export async function syncSquareInvoiceTotals(base44, { ownerUserId, conn, limit = 25 }) {
-  const stats = { checked: 0, updated: 0, errors: [] };
+  const stats = { checked: 0, updated: 0, stale: 0, errors: [] };
 
   let invoices = [];
   try {
@@ -775,6 +775,13 @@ export async function syncSquareInvoiceTotals(base44, { ownerUserId, conn, limit
       await syncLinkedJobPrice(base44, ownerUserId, { ...appInv, total });
       stats.updated += 1;
     } catch (error) {
+      // A seller deleting an invoice in Square is normal, not a fault. Drop the
+      // stale reference so it is never probed again, and record no error.
+      if (error?.status === 404 || error?.code === "NOT_FOUND") {
+        await base44.asServiceRole.entities.Invoice.update(appInv.id, { square_invoice_id: "" });
+        stats.stale += 1;
+        continue;
+      }
       stats.errors.push(`invoice ${appInv.invoice_number || appInv.id}: ${error.message}`);
     }
   }

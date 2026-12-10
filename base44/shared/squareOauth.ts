@@ -51,7 +51,14 @@ export async function squareFetch(token, path, options = {}) {
   }
   if (!res.ok) {
     const err = (body && body.errors && body.errors[0]) || {};
-    throw new Error(err.detail || err.code || `Square API error (${res.status})`);
+    // The HTTP status and Square's own error code travel with the error, so a
+    // caller can tell "this record no longer exists" (normal) from a real fault.
+    const error: Error & { status?: number; code?: string } = new Error(
+      err.detail || err.code || `Square API error (${res.status})`
+    );
+    error.status = res.status;
+    error.code = err.code || "";
+    throw error;
   }
   return body;
 }
