@@ -1,0 +1,89 @@
+{
+  "name": "MachineCatalogEntry",
+  "type": "object",
+  "properties": {
+    "brand": {
+      "type": "string",
+      "description": "Stable lowercase brand id, e.g. xtool. Shared by every model of that brand."
+    },
+    "label": {
+      "type": "string",
+      "description": "Brand name shown to the seller, e.g. xTool."
+    },
+    "model": {
+      "type": "string",
+      "description": "Model name exactly as the seller sees it in the picker."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "laser",
+        "cutter",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "gray"
+      ],
+      "default": "laser",
+      "description": "Laser screens only list laser machines; the machine form lists all three."
+    },
+    "laser_type": {
+      "type": "string",
+      "enum": [
+        "co2",
+        "diode",
+        "fiber"
+      ],
+      "enumColors": [
+        "red",
+        "blue",
+        "green"
+      ],
+      "description": "The laser type this exact model has. Empty on an 'Other' model or a machine that has no laser, because neither can be derived and neither is guessed."
+    },
+    "machine_type": {
+      "type": "string",
+      "description": "What the machine is: laser, vinyl_cutter, printer or other."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Why an entry is typed the way it is, or a caveat about the source."
+    },
+    "reviewed_on": {
+      "type": "string",
+      "format": "date",
+      "description": "The date this entry was last checked against the maker's spec. Shown to the seller as the list's age."
+    },
+    "active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Unchecking hides a retired model without deleting it."
+    }
+  },
+  "required": [
+    "brand",
+    "label",
+    "model",
+    "kind"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

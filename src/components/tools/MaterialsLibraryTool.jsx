@@ -1,5 +1,5 @@
-import React, { useState, useRef } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import React, { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Database, ExternalLink, Copy, Filter, Pencil, Plus, Upload, Download, FolderOpen, ChevronDown, DollarSign } from "lucide-react";
 import LaserSettingEditDialog from "./LaserSettingEditDialog";
+import MaterialSettingsImportDialog from "./MaterialSettingsImportDialog";
 import MaterialPurchaseDialog from "../monthly/MaterialPurchaseDialog";
 
 const machines = [
@@ -62,68 +63,10 @@ export default function MaterialsLibraryTool() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [selectedSetting, setSelectedSetting] = useState(null);
   const [purchaseDialogOpen, setPurchaseDialogOpen] = useState(false);
-  const fileInputRef = useRef(null);
+  const [importOpen, setImportOpen] = useState(false);
   const queryClient = useQueryClient();
 
-  const importMutation = useMutation({
-    mutationFn: async (settings) => {
-      return base44.entities.LaserSetting.bulkCreate(settings);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["laser-settings"] });
-      alert("Settings imported successfully!");
-    },
-    onError: (error) => {
-      alert(`Import failed: ${error.message}`);
-    },
-  });
-
-  const handleImport = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleFileUpload = (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      try {
-        const xlsxModule = await import("@e965/xlsx");
-        const XLSX = xlsxModule.default || xlsxModule;
-        const data = new Uint8Array(e.target.result);
-        const workbook = XLSX.read(data, { type: "array" });
-        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-        const jsonData = XLSX.utils.sheet_to_json(firstSheet);
-
-        // Transform data to match LaserSetting schema
-        const settings = jsonData.map((row) => ({
-          brand: row.brand || row.Brand,
-          model: row.model || row.Model,
-          laser_type: row.laser_type || row["Laser Type"] || row.laser_type?.toLowerCase(),
-          material_category: row.material_category || row["Material Category"],
-          material_name: row.material_name || row["Material Name"],
-          thickness_mm: row.thickness_mm || row["Thickness (mm)"] ? parseFloat(row.thickness_mm || row["Thickness (mm)"]) : null,
-          operation: row.operation || row.Operation?.toLowerCase(),
-          speed_mm_s: row.speed_mm_s || row["Speed (mm/s)"] ? parseFloat(row.speed_mm_s || row["Speed (mm/s)"]) : null,
-          power_min_pct: row.power_min_pct || row["Power Min (%)"] ? parseFloat(row.power_min_pct || row["Power Min (%)"]) : null,
-          power_max_pct: row.power_max_pct || row["Power Max (%)"] ? parseFloat(row.power_max_pct || row["Power Max (%)"]) : null,
-          passes: row.passes || row.Passes ? parseInt(row.passes || row.Passes) : 1,
-          dpi_lpi: row.dpi_lpi || row["DPI/LPI"] ? parseFloat(row.dpi_lpi || row["DPI/LPI"]) : null,
-          frequency_hz: row.frequency_hz || row["Frequency (Hz)"] ? parseFloat(row.frequency_hz || row["Frequency (Hz)"]) : null,
-          notes: row.notes || row.Notes || "",
-          source_type: "User",
-          active: true,
-        }));
-
-        importMutation.mutate(settings);
-      } catch (error) {
-        alert(`Failed to parse file: ${error.message}`);
-      }
-    };
-    reader.readAsArrayBuffer(file);
-    event.target.value = "";
-  };
+  const handleImport = () => setImportOpen(true);
 
   const handleExport = async (format = "xlsx") => {
     const xlsxModule = await import("@e965/xlsx");
@@ -255,13 +198,6 @@ export default function MaterialsLibraryTool() {
               </Select>
             </div>
             <div className="flex items-center gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".csv,.xlsx,.xls"
-                onChange={handleFileUpload}
-                className="hidden"
-              />
               <Button
                 variant="outline"
                 onClick={handleImport}
@@ -472,6 +408,13 @@ export default function MaterialsLibraryTool() {
       <MaterialPurchaseDialog
         open={purchaseDialogOpen}
         onOpenChange={setPurchaseDialogOpen}
+      />
+
+      <MaterialSettingsImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        existingSettings={allSettings}
+        onImported={() => queryClient.invalidateQueries({ queryKey: ["laser-settings"] })}
       />
       </div>
       );

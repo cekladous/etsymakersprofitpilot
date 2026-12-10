@@ -309,6 +309,21 @@
   html:not(.dark) .text-green-600 {
     color: #15803d;
   }
+
+  /* Orange 600 (3.0 on white), sky 600 (4.2) and teal 600 (3.7) fall short on
+     the light surfaces, so they take their 700 step there. */
+  html:not(.dark) .text-orange-600,
+  html:not(.dark) .hover\:text-orange-600:hover {
+    color: #c2410c;
+  }
+
+  html:not(.dark) .text-sky-600 {
+    color: #0369a1;
+  }
+
+  html:not(.dark) .text-teal-600 {
+    color: #0f766e;
+  }
 }
 
 :root {

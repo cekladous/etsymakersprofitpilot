@@ -12,7 +12,8 @@
 //      be handled in the other.
 //
 // The fix, when there is time to do it properly: introduce a dedicated secret
-// (e.g. AUTOMATION_SHARED_SECRET), set the same value in Dashboard > Secrets and
+// under a name of your own choosing, never reusing the Etsy one. Set the same
+// value in Dashboard > Secrets and
 // in the x-automation-secret header of the entity automation, verify a paid
 // invoice still creates its sale, and only then switch this file to read it.
 // Do not switch the code first — that fails closed and breaks the automation

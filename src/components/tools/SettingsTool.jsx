@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { machineBrandOptions, modelsForBrand, machineTypeFor, isCutterBrand } from "@/lib/machineCatalog";
+import useMachineCatalog from "@/hooks/useMachineCatalog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -118,6 +118,8 @@ export default function SettingsTool() {
     depreciation_years: 5,
   });
 
+  // Brand and model still decide the machine type; the list itself is now data.
+  const { machineBrandOptions, modelsForBrand, machineTypeFor, isCutterBrand } = useMachineCatalog();
   const machineBrands = machineBrandOptions();
 
 

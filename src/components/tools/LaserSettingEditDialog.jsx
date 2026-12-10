@@ -22,10 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Copy } from "lucide-react";
-import { laserBrands, laserTypeFor } from "@/lib/machineCatalog";
-
-// The shared catalog, so a new machine appears here without a second list to edit.
-const machines = laserBrands();
+import useMachineCatalog from "@/hooks/useMachineCatalog";
 
 const materialCategories = [
   "Wood", "Plywood", "MDF", "Acrylic", "Leather", "Paper", "Cardboard", 
@@ -53,6 +50,10 @@ export default function LaserSettingEditDialog({ setting, open, onOpenChange }) 
   });
 
   const queryClient = useQueryClient();
+
+  // The machine list is data now, so a new machine appears here without a code change.
+  const { laserBrands, laserTypeFor } = useMachineCatalog();
+  const machines = laserBrands();
 
   useEffect(() => {
     if (setting) {
