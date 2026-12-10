@@ -1,0 +1,63 @@
+{
+  "name": "Tax1099K",
+  "type": "object",
+  "properties": {
+    "owner_user_id": {
+      "type": "string",
+      "description": "User ID that owns this record"
+    },
+    "tax_year": {
+      "type": "number",
+      "description": "The year printed on the form"
+    },
+    "processor": {
+      "type": "string",
+      "enum": [
+        "etsy",
+        "square",
+        "paypal",
+        "other"
+      ],
+      "description": "Which processor issued this form. Each one files its own, so they are entered separately."
+    },
+    "processor_label": {
+      "type": "string",
+      "description": "Free label for an 'other' processor, e.g. Shopify Payments"
+    },
+    "gross_proceeds": {
+      "type": "number",
+      "description": "Box 1a gross amount, copied from the form exactly as printed. Never calculated by the app."
+    },
+    "form_reference": {
+      "type": "string",
+      "description": "Form or account reference, so the figure can be traced to the document"
+    },
+    "received": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the form has actually been received. A figure entered from a portal before the form arrives is provisional."
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "owner_user_id",
+    "tax_year",
+    "processor"
+  ],
+  "rls": {
+    "create": {
+      "data.owner_user_id": "{{user.id}}"
+    },
+    "read": {
+      "data.owner_user_id": "{{user.id}}"
+    },
+    "update": {
+      "data.owner_user_id": "{{user.id}}"
+    },
+    "delete": {
+      "data.owner_user_id": "{{user.id}}"
+    }
+  }
+}

@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { format } from "date-fns";
 import LineItemDrillDown from "./LineItemDrillDown";
 import { collectDrillDownItems } from "./collectDrillDownItems";
+import { BASIS_RULE, OPERATIONAL_VIEW_NOTE } from "@/lib/accountingBasis";
 
 export default function NetProfitStatement({ financialData, dateRange }) {
   const [drillDownOpen, setDrillDownOpen] = useState(false);
@@ -137,6 +138,15 @@ export default function NetProfitStatement({ financialData, dateRange }) {
 
   return (
     <>
+      <div className="mb-4 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3">
+        <p className="text-sm font-semibold text-stone-900">
+          {financialData?.basisLabel || "Cash basis"} · the basis these figures are kept on
+        </p>
+        <p className="text-xs text-stone-700 mt-0.5">
+          {BASIS_RULE[financialData?.basis || "cash"]}
+        </p>
+        <p className="text-xs text-stone-500 mt-1">{OPERATIONAL_VIEW_NOTE}</p>
+      </div>
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
@@ -167,7 +177,7 @@ export default function NetProfitStatement({ financialData, dateRange }) {
             bgColor="bg-cyan-50" 
           />
           <Row 
-            label="Etsy Sales (net)" 
+            label="Etsy Sales (before refunds)" 
             amount={revenue.etsySales || 0}
             categoryName="etsy_sales"
             linkTo={createPageUrl("Orders")}
@@ -206,6 +216,18 @@ export default function NetProfitStatement({ financialData, dateRange }) {
             isNegative
             categoryName="etsy_refunds"
           />
+          <Row 
+            label="Square In-Person" 
+            amount={revenue.squareInPersonRevenue || 0} 
+            categoryName="square_in_person"
+          />
+          {(revenue.squareInPersonRefunds || 0) > 0 && (
+            <Row 
+              label="Square Refunds" 
+              amount={revenue.squareInPersonRefunds} 
+              isNegative 
+            />
+          )}
           <Row 
             label="Custom Sales / Direct Revenue" 
             amount={revenue.customSales || 0} 
@@ -365,6 +387,19 @@ export default function NetProfitStatement({ financialData, dateRange }) {
               <span className="text-xs text-stone-500 min-w-[50px] text-right"></span>
             </div>
           </div>
+
+          {(financialData?.dataQuality || []).length > 0 && (
+            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
+              <p className="text-xs font-semibold text-amber-900 mb-1">
+                What these figures do not include
+              </p>
+              <ul className="space-y-1">
+                {(financialData?.dataQuality || []).map((note, index) => (
+                  <li key={index} className="text-xs text-amber-900">• {note}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </CardContent>
       </Card>
 

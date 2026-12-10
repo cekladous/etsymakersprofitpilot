@@ -85,7 +85,11 @@ const getRecurringOccurrences = (expense, periodStart, periodEnd) => {
  * Mirrors the logic in src/components/shared/financialAggregator.jsx
  * but only computes the fields needed for report rendering.
  */
-async function computeFinancialData(base44, userId, start, end) {
+async function computeFinancialData(base44, userId, start, end, settings) {
+  // ONE basis, the same one the dashboard uses. Cash: revenue when the buyer's payment
+  // posts, fees when charged, refunds when they post, expenses when paid.
+  const basis = settings?.accounting_basis === 'accrual' ? 'accrual' : 'cash';
+  const basisLabel = basis === 'accrual' ? 'Accrual basis' : 'Cash basis';
   // Fetch all user-owned entities (RLS scopes these automatically, but we
   // pass owner_user_id explicitly for clarity)
   const [
@@ -106,7 +110,22 @@ async function computeFinancialData(base44, userId, start, end) {
   ]);
 
   // ==================== DATE FILTER ====================
-  const periodEtsyOrders = filterByDate(etsyOrders, 'sale_date', start, end);
+  // A statement sale row carries the date the buyer's payment posted. Built from every
+  // statement line, so an order sold at month end and posted the next month is recognised
+  // where it posted, exactly as the dashboard does it.
+  const postingDates = new Map();
+  for (const line of etsyStatementLines) {
+    if (!line.order_id || line.category !== 'sale' || !line.transaction_date) continue;
+    const key = String(line.order_id);
+    if (!postingDates.has(key)) postingDates.set(key, line.transaction_date);
+  }
+  const periodEtsyOrders = etsyOrders.filter((order) => {
+    const raw = basis === 'accrual'
+      ? order.sale_date
+      : (postingDates.get(String(order.order_id)) || order.sale_date);
+    const d = parseDate(raw);
+    return d && d >= start && d <= end;
+  });
   const periodCustomSales = filterByDate(customSales, 'date', start, end);
   const periodMaterialPurchases = filterByDate(materialPurchases, 'purchase_date', start, end);
   const periodLegacyExpenses = filterByDate(legacyExpenses, 'date', start, end)
@@ -154,7 +173,14 @@ async function computeFinancialData(base44, userId, start, end) {
 
   // ==================== CHANNEL SPLIT ====================
   // Cancelled and fully refunded orders stay on record but are not revenue.
-  const revenueEtsyOrders = periodEtsyOrders.filter(o => !isExcludedEtsyOrder(o));
+  // Fully refunded orders stay: gross and refund are reported separately, so the gross
+  // proceeds a 1099-K reports has something to tie to. A cancelled order with no refund
+  // was never paid and is not revenue.
+  const revenueEtsyOrders = periodEtsyOrders.filter((o) => {
+    if (toNum(o.refund_amount) > 0) return true;
+    const status = String(o.status || '').toLowerCase();
+    return status !== 'cancelled' && status !== 'canceled';
+  });
   const etsyOnlineOrders = revenueEtsyOrders.filter(o => !isSquareInPerson(o));
   const squareInPersonOrders = revenueEtsyOrders.filter(o => isSquareInPerson(o));
 
@@ -185,25 +211,54 @@ async function computeFinancialData(base44, userId, start, end) {
     0
   );
 
-  // Sales from statement lines not linked to orders
-  const etsySalesFromStmtLines = periodStatementLines
-    .filter(line => line.category === 'sale' && !line.source_etsy_order_id)
-    .reduce((sum, line) => sum + toNum(line.amount), 0);
+  // Statement sale rows with no order record. ONE stated rule: the row is the buyer's
+  // payment for that order and carries the tax, so the tax lines Etsy recorded against the
+  // same order are taken out. Tax can never become revenue through this path.
+  const statementTaxByOrder = new Map();
+  periodStatementLines
+    .filter(line => line.category === 'tax' && line.order_id)
+    .forEach(line => {
+      const key = String(line.order_id);
+      statementTaxByOrder.set(key, toNum(statementTaxByOrder.get(key)) + Math.abs(toNum(line.amount)));
+    });
+  const statementSaleLines = periodStatementLines
+    .filter(line => line.category === 'sale' && !line.source_etsy_order_id);
+  const taxRemovedFromStatementSales = statementSaleLines.reduce(
+    (sum, line) => sum + (statementTaxByOrder.get(String(line.order_id || '')) || 0), 0
+  );
+  const etsySalesFromStmtLines =
+    statementSaleLines.reduce((sum, line) => sum + toNum(line.amount), 0) - taxRemovedFromStatementSales;
 
   const etsySales = etsySalesFromOrders + etsySalesFromStmtLines;
   const etsyRefunds = etsyOnlineOrders.reduce((sum, o) => sum + toNum(o.refund_amount), 0);
 
-  // Custom sales A/B
-  const customSaleA = periodCustomSales
-    .filter(s => s.sale_type === 'A')
+  // Custom and direct sales: the pre-tax amount is income, the tax is not. Every sale is
+  // counted, with no sale-type split to fall into.
+  const customSalesRevenue = periodCustomSales
     .reduce((sum, s) => sum + toNum(s.pre_tax_amount || s.gross_sale), 0);
-  const customSaleB = periodCustomSales
-    .filter(s => s.sale_type === 'B')
-    .reduce((sum, s) => sum + toNum(s.pre_tax_amount || s.gross_sale), 0);
+  const customGrossSales = periodCustomSales
+    .reduce((sum, s) => sum + toNum(s.gross_sale), 0);
   const customSalesTaxCollected = periodCustomSales.reduce((sum, s) =>
     sum + toNum(s.sales_tax_collected), 0);
 
-  const totalRevenue = (etsySales - etsyRefunds) + squareInPersonRevenue + customSaleA + customSaleB;
+  const squareRefunds = squareInPersonOrders.reduce((sum, o) => sum + toNum(o.refund_amount), 0);
+  const grossSalesByChannel = {
+    etsy: etsyOnlineOrders.reduce((sum, o) => sum + toNum(o.order_total), 0) +
+      etsySalesFromStmtLines + taxRemovedFromStatementSales,
+    squareInPerson: squareInPersonOrders.reduce((sum, o) => sum + toNum(o.order_total), 0),
+    custom: customGrossSales,
+  };
+  const grossSales = toNum(
+    grossSalesByChannel.etsy + grossSalesByChannel.squareInPerson + grossSalesByChannel.custom
+  );
+  const refundsGross = toNum(etsyRefunds + squareRefunds);
+  const salesTaxCollected = toNum(
+    etsyOnlineOrders.reduce((sum, o) => sum + toNum(o.sales_tax), 0) +
+    squareInPersonOrders.reduce((sum, o) => sum + toNum(o.sales_tax), 0) +
+    customSalesTaxCollected + taxRemovedFromStatementSales
+  );
+
+  const totalRevenue = (etsySales - etsyRefunds) + squareInPersonRevenue + customSalesRevenue;
 
   // ==================== SELLING EXPENSES ====================
   const allPeriodOrderIds = new Set(etsyOnlineOrders.map(o => o.order_id));
@@ -395,15 +450,22 @@ async function computeFinancialData(base44, userId, start, end) {
   const profitMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
 
   return {
+    basis,
+    basisLabel,
     totalRevenue,
     totalExpenses,
     netProfit,
     profitMargin,
+    grossSales,
+    grossSalesByChannel,
+    refundsGross,
+    salesTaxCollected,
     revenue: {
       netEtsySales: etsySales - etsyRefunds,
       etsyRefunds,
-      customSaleA,
-      customSaleB,
+      squareInPersonRevenue,
+      squareInPersonRefunds: squareRefunds,
+      customSalesRevenue,
       customSalesTaxCollected,
     },
     sellingExpenses: {
@@ -486,7 +548,7 @@ Deno.serve(async (req) => {
     const settings = userSettings[0] || { business_name: '' };
 
     // Compute all financial data server-side — never trust client-supplied figures
-    const financialData = await computeFinancialData(base44, user.id, start, end);
+    const financialData = await computeFinancialData(base44, user.id, start, end, settings);
 
     if (exportFormat === 'pdf') {
       const { jsPDF } = await import('npm:jspdf@4.2.1');
@@ -556,8 +618,10 @@ Deno.serve(async (req) => {
       if (financialData.revenue?.etsyRefunds > 0) {
         addText('Etsy Refunds', `−$${financialData.revenue.etsyRefunds.toFixed(2)}`);
       }
-      addText('Custom Sales A', `$${(financialData.revenue?.customSaleA || 0).toFixed(2)}`);
-      addText('Custom Sales B', `$${(financialData.revenue?.customSaleB || 0).toFixed(2)}`);
+      addText('Square In-Person', `$${(financialData.revenue?.squareInPersonRevenue || 0).toFixed(2)}`);
+      addText('Custom and Direct Sales', `$${(financialData.revenue?.customSalesRevenue || 0).toFixed(2)}`);
+      addText('Gross Sales (buyer payments, tax included)', `$${(financialData.grossSales || 0).toFixed(2)}`);
+      addText('Accounting Basis', financialData.basisLabel || 'Cash basis');
       if (financialData.revenue?.customSalesTaxCollected > 0) {
         addText('Sales Tax Collected', `$${financialData.revenue.customSalesTaxCollected.toFixed(2)}`);
       }
@@ -664,7 +728,15 @@ Deno.serve(async (req) => {
         ['Period', periodLabel],
         ['Generated', new Date().toLocaleDateString()],
         ['', '', '', ''],
+        ['ACCOUNTING BASIS', financialData.basisLabel || 'Cash basis', '', ''],
+        ['Basis rule', financialData.basis === 'accrual'
+          ? 'Revenue on the date of sale, fees and refunds matched to the sale, expenses on the date recorded.'
+          : 'Revenue when the payment posts, fees when charged, refunds when they post, expenses when paid.', '', ''],
+        ['', '', '', ''],
         ['KEY METRICS', '', '', ''],
+        ['Gross sales (buyer payments, tax included)', financialData.grossSales || 0],
+        ['Refunds', -(financialData.refundsGross || 0)],
+        ['Sales tax collected (not income)', financialData.salesTaxCollected || 0],
         ['Total Revenue', financialData.totalRevenue || 0],
         ['Total Expenses', financialData.totalExpenses || 0],
         ['Net Profit', financialData.netProfit || 0],
@@ -676,11 +748,15 @@ Deno.serve(async (req) => {
       const revenueData = [
         ['Revenue Breakdown'],
         ['Category', 'Amount'],
+        ['Gross sales — Etsy', financialData.grossSalesByChannel?.etsy || 0],
+        ['Gross sales — Square in-person', financialData.grossSalesByChannel?.squareInPerson || 0],
+        ['Gross sales — Custom and direct', financialData.grossSalesByChannel?.custom || 0],
+        ['GROSS SALES', financialData.grossSales || 0],
+        ['Less sales tax collected (not income)', -(financialData.salesTaxCollected || 0)],
+        ['Less refunds', -(financialData.refundsGross || 0)],
         ['Etsy Sales (Net)', financialData.revenue?.netEtsySales || 0],
-        ['Etsy Refunds', -(financialData.revenue?.etsyRefunds || 0)],
-        ['Custom Sales A', financialData.revenue?.customSaleA || 0],
-        ['Custom Sales B', financialData.revenue?.customSaleB || 0],
-        ['Sales Tax (Reference)', financialData.revenue?.customSalesTaxCollected || 0],
+        ['Square In-Person (Net)', financialData.revenue?.squareInPersonRevenue || 0],
+        ['Custom Sales', financialData.revenue?.customSalesRevenue || 0],
         ['TOTAL REVENUE', financialData.totalRevenue || 0],
       ];
       sheets.Revenue = utils.aoa_to_sheet(revenueData);

@@ -256,7 +256,8 @@ export default function Dashboard() {
       expenses, // CRITICAL: Include legacy Expense entity
       fees,
       etsyStatementLines,
-      etsyStatementImports
+      etsyStatementImports,
+      settings
     }, dateRange);
   }, [etsyOrders, customSales, businessExpenses, transfers, materialPurchases, etsyLedgerEntries, orderFees, expenses, fees, etsyStatementLines, etsyStatementImports, dateRange]);
 
@@ -345,7 +346,7 @@ export default function Dashboard() {
       const fd = aggregateFinancials({
         etsyOrders, customSales, businessExpenses, transfers,
         materialPurchases, etsyLedgerEntries, orderFees, expenses,
-        fees, etsyStatementLines, etsyStatementImports,
+        fees, etsyStatementLines, etsyStatementImports, settings,
       }, { start, end });
 
       periods.push({
@@ -861,7 +862,7 @@ export default function Dashboard() {
             sharedData={{
               etsyOrders, customSales, businessExpenses, transfers,
               materialPurchases, etsyLedgerEntries, orderFees, expenses,
-              fees, etsyStatementLines, etsyStatementImports,
+              fees, etsyStatementLines, etsyStatementImports, settings,
             }}
             dateRange={dateRange}
             periodLabel={getPeriodLabel()}

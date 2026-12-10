@@ -5,6 +5,7 @@ import NavigationTracker from '@/lib/NavigationTracker'
 import ModalCleanup from '@/lib/ModalCleanup'
 import { pagesConfig } from './pages.config'
 import Quotes from './pages/Quotes'
+import Taxes from './pages/Taxes'
 import Invoices from './pages/Invoices'
 import SquareCallback from './pages/SquareCallback'
 import EtsyCallback from './pages/EtsyCallback'
@@ -92,6 +93,11 @@ const AuthenticatedApp = () => {
       <Route path="/EtsyCallback" element={
         <LayoutWrapper currentPageName="EtsyCallback">
           <EtsyCallback />
+        </LayoutWrapper>
+      } />
+      <Route path="/Taxes" element={
+        <LayoutWrapper currentPageName="Taxes">
+          <Taxes />
         </LayoutWrapper>
       } />
       <Route path="*" element={<PageNotFound />} />

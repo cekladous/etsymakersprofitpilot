@@ -23,6 +23,7 @@ import {
   Factory,
   DollarSign,
   ChevronLeft,
+  Landmark,
 } from "lucide-react";
 
 const navItems = [
@@ -33,6 +34,7 @@ const navItems = [
         { name: "Quotes", icon: FileText, page: "Quotes" },
         { name: "Invoices", icon: Receipt, page: "Invoices" },
         { name: "Expenses", icon: Receipt, page: "Expenses" },
+        { name: "Taxes", icon: Landmark, page: "Taxes" },
         { name: "Products", icon: Package, page: "Products" },
         { name: "Inventory", icon: Layers, page: "Inventory" },
         { name: "Jobs", icon: Factory, page: "Production" },

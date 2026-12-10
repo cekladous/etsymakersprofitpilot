@@ -10,6 +10,19 @@
       "type": "string",
       "description": "Unique setting key"
     },
+    "accounting_basis": {
+      "type": "string",
+      "enum": [
+        "cash",
+        "accrual"
+      ],
+      "enumColors": [
+        "green",
+        "blue"
+      ],
+      "default": "cash",
+      "description": "The basis the app keeps the books on. Cash is canonical and the default: revenue when the buyer's payment posts, fees when charged, refunds when they post, expenses when paid. Confirm the choice with a tax preparer."
+    },
     "electricity_rate": {
       "type": "number",
       "description": "Cost per kWh"

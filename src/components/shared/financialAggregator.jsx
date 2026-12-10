@@ -5,8 +5,15 @@
  */
 
 import { isSquareInPersonOrder } from "@/components/shared/channelUtils";
-import { orderNetSales } from "@/components/shared/orderRevenue";
+import { orderNetSales, orderBuyerFee } from "@/components/shared/orderRevenue";
 import { parseLocalDate } from "@/components/shared/periodHelpers";
+import {
+  BASIS_LABEL,
+  buildPostingDates,
+  jurisdictionFromStatementLine,
+  orderRecognitionDate,
+  resolveBasis,
+} from "@/lib/accountingBasis";
 
 /**
  * Safely convert any value to a number, defaulting to 0
@@ -30,11 +37,24 @@ export function isExcludedEtsyOrder(order) {
   return refund > 0 && refund >= total - tax - 0.01;
 }
 
-export function aggregateFinancials(data, dateRange) {
+export function aggregateFinancials(data, dateRange, options = {}) {
   const { start, end } = dateRange || {};
+  // ONE basis, resolved once, applied to every figure in this function. Cash is the
+  // canonical default: revenue when the buyer's payment posts, fees when charged,
+  // refunds when they post, expenses when paid.
+  const basis = options.basis || resolveBasis(data?.settings);
+  const postingDates = buildPostingDates(data?.etsyStatementLines);
   
   if (!start || !end) {
     return {
+      basis,
+      basisLabel: BASIS_LABEL[basis],
+      grossSales: 0,
+      grossSalesByChannel: { etsy: 0, squareInPerson: 0, custom: 0 },
+      refundsGross: 0,
+      salesTaxCollected: 0,
+      salesTaxByJurisdiction: [],
+      dataQuality: [],
       revenue: { total: 0, etsyRefunds: 0, netEtsySales: 0 },
       sellingExpenses: { total: 0, shareSaveRefunds: 0 },
       productExpenses: { total: 0, materialsSupplies: 0 },
@@ -90,7 +110,14 @@ export function aggregateFinancials(data, dateRange) {
   };
 
   // Filter all data by date range
-  const periodEtsyOrders = filterByDate(Array.isArray(data.etsyOrders) ? data.etsyOrders : [], "sale_date");
+  // Which period an order belongs to. On cash basis it is the date the buyer's payment
+  // posted (the statement's sale row), falling back to the sale date only when no
+  // posting row exists. The sale date stays the operational view, never the books.
+  const allEtsyOrders = Array.isArray(data.etsyOrders) ? data.etsyOrders : [];
+  const periodEtsyOrders = allEtsyOrders.filter((order) => {
+    const date = parseLocalDate(orderRecognitionDate(order, basis, postingDates));
+    return date >= start && date <= end;
+  });
   const periodCustomSales = filterByDate(Array.isArray(data.customSales) ? data.customSales : [], "date");
   // Business expenses: include date-filtered entries PLUS expanded recurring expenses
   // Recurring expenses are auto-included in every period they apply to (no re-entry needed)
@@ -161,7 +188,21 @@ export function aggregateFinancials(data, dateRange) {
   // CSV/statement rows replaced by an API sync stay in the database for history
   // but must not be counted a second time.
   // Cancelled / fully refunded orders are kept on record but never count as revenue.
-  const dedupedEtsyOrders = periodEtsyOrders.filter(o => !o.superseded && !isExcludedEtsyOrder(o));
+  // Fully refunded orders are NOT dropped. Gross and refund are both reported, so
+  // gross sales, refunds and net each exist and a 1099-K reconciliation has a gross
+  // figure to tie to. A cancelled order with no refund recorded was never paid, so it
+  // is not revenue; it is named in data quality instead of vanishing silently.
+  const activeEtsyOrders = periodEtsyOrders.filter(o => !o.superseded);
+  const dedupedEtsyOrders = activeEtsyOrders.filter(o => {
+    if (toNumber(o.refund_amount) > 0) return true;
+    const status = String(o.status || "").toLowerCase();
+    return status !== "cancelled" && status !== "canceled";
+  });
+  const unpaidCancelledOrders = activeEtsyOrders.filter(o => {
+    if (toNumber(o.refund_amount) > 0) return false;
+    const status = String(o.status || "").toLowerCase();
+    return status === "cancelled" || status === "canceled";
+  });
 
   // Split: Etsy online orders vs Square in-person orders.
   // Etsy's Activity Summary never includes Square sales — keep them separate so
@@ -204,57 +245,65 @@ export function aggregateFinancials(data, dateRange) {
   const hasOrderFees = estimatedOrderFees.length > 0;
 
   // ==================== A) REVENUE ====================
-  
-  // 1) Etsy Sales - Net Sales (matches Etsy official statement & Reconciliation tab)
-  // Net Sales = Gross Sales (order_total - refunds) - Sales Tax - buyer-paid fees
-  // EXCLUDES Square in-person orders (Etsy's Activity Summary never includes them)
-  // Discount applied exactly once, source-aware (see orderRevenue): API receipts store
-  // order_value post-discount, CSV imports store it pre-discount.
-  const etsySalesFromOrders = etsyOnlineOrders.reduce((sum, o) => sum + orderNetSales(o), 0);
+  // The ladder is the same for every channel: buyer payments, then the sales tax and
+  // buyer-paid fees that are never income, then refunds as their own line, then net.
+  // Gross, refunds and net all survive as separate figures, which is what a 1099-K
+  // reconciliation needs to tie to.
 
-  // Square in-person revenue (same formula, separate from Etsy)
-  const squareInPersonRevenue = squareInPersonOrders.reduce(
-    (sum, o) => sum + orderNetSales(o) - toNumber(o.refund_amount),
-    0
-  );
+  // 1) Etsy online orders
+  const etsyBuyerPayments = etsyOnlineOrders.reduce((sum, o) => sum + toNumber(o.order_total), 0);
+  const taxCollectedByEtsy = etsyOnlineOrders.reduce((sum, o) => sum + toNumber(o.sales_tax), 0);
+  const etsyBuyerPaidFees = etsyOnlineOrders.reduce((sum, o) => sum + orderBuyerFee(o), 0);
+  const etsySalesFromOrders = toNumber(etsyBuyerPayments - taxCollectedByEtsy - etsyBuyerPaidFees);
+
+  // 2) Square in-person, same ladder, kept out of the Etsy figures
+  const squareBuyerPayments = squareInPersonOrders.reduce((sum, o) => sum + toNumber(o.order_total), 0);
+  const squareTaxCollected = squareInPersonOrders.reduce((sum, o) => sum + toNumber(o.sales_tax), 0);
+  const squareBuyerPaidFees = squareInPersonOrders.reduce((sum, o) => sum + orderBuyerFee(o), 0);
+  const squareInPersonRevenue = toNumber(squareBuyerPayments - squareTaxCollected - squareBuyerPaidFees);
   const squareInPersonRefunds = squareInPersonOrders.reduce((sum, o) => sum + toNumber(o.refund_amount), 0);
 
-  // Add sales from statement lines (for orders that were excluded due to deduplication)
-  // Only count actual Sale-type lines — "Payment"/"Card Payment" lines in the orders
-  // section are payment processing entries, not sales revenue.
-  const etsySalesFromStatementLines = feeLines
-    .filter(line => line.category === 'sale' && line.type === 'Sale' && !line.source_etsy_order_id)
-    .reduce((sum, line) => sum + toNumber(line.amount), 0);
+  // 3) Statement sale rows with no order record. ONE stated rule: the row is the
+  // buyer's payment for that order and carries the tax, so the tax lines Etsy recorded
+  // against the same order are taken out of it. Tax can never become revenue here, and
+  // the tax taken out is added to the tax collected figure instead of being lost.
+  const statementSaleLines = feeLines.filter(
+    line => line.category === 'sale' && line.type === 'Sale' && !line.source_etsy_order_id
+  );
+  const statementTaxByOrder = new Map();
+  feeLines
+    .filter(line => line.category === 'tax' && line.order_id)
+    .forEach(line => {
+      const key = String(line.order_id);
+      statementTaxByOrder.set(key, toNumber(statementTaxByOrder.get(key)) + Math.abs(toNumber(line.amount)));
+    });
+  const taxRemovedFromStatementSales = statementSaleLines.reduce(
+    (sum, line) => sum + (statementTaxByOrder.get(String(line.order_id || '')) || 0), 0
+  );
+  const etsySalesFromStatementLines = toNumber(
+    statementSaleLines.reduce((sum, line) => sum + toNumber(line.amount), 0) - taxRemovedFromStatementSales
+  );
 
-  const etsySales = etsySalesFromOrders + etsySalesFromStatementLines;
-
-  // 2) Tax Collected by Etsy (excluded from profit)
-  const taxCollectedByEtsy = etsyOnlineOrders.reduce((sum, o) =>
-    sum + toNumber(o.sales_tax), 0);
+  const etsySales = toNumber(etsySalesFromOrders + etsySalesFromStatementLines);
 
   // CO Retail Delivery Fee (government-mandated, excluded from net sales). Only what
   // Etsy actually charged as a buyer-paid fee — its own "Buyer Fee" statement lines.
-  // Never an arithmetic leftover from an order's other fields.
   const coRetailDeliveryFee = feeLines
     .filter(l => String(l.type || "").toLowerCase() === "buyer fee")
     .reduce((sum, l) => sum + Math.abs(toNumber(l.amount)), 0);
 
-  // 3) Total Etsy Sales (gross sales = order_total - refunds, matches Etsy statement)
-  const totalEtsySales = etsyOnlineOrders.reduce((sum, o) =>
-    sum + toNumber(o.order_total), 0) + etsySalesFromStatementLines;
-  
-  // 4) Etsy Refunds - from orders (canonical) with statement-line fallback
-  const refundsFromOrders = etsyOnlineOrders.reduce((sum, o) => 
-    sum + toNumber(o.refund_amount || 0), 0);
+  // 4) Refunds, recognised when they post. A statement refund row carries its own
+  // date. A refund that exists only on the order has no posting date, so it is dated
+  // by the last change to that order (when it was recorded), never by the sale date,
+  // which is what used to move refunds into the wrong year.
+  const refundsFromOrders = etsyOnlineOrders.reduce((sum, o) => sum + toNumber(o.refund_amount || 0), 0);
 
-  // Statement-line refunds: "Refund for Order" type lines in the refunds section.
-  // Used when the refunded order isn't in EtsyOrder data (only exists in the statement).
   const refundsFromStatementLines = feeLines
     .filter(l => l.section === 'refunds' && l.type === 'Refund')
     .reduce((sum, l) => sum + Math.abs(toNumber(l.amount)), 0);
 
-  // Sales tax credit from refunds (e.g., "Refund to buyer for sales tax").
-  // This is a credit TO the seller (they get back the tax they remitted), increasing net sales.
+  // Tax refunded to the buyer is neither the seller's income nor their expense: it
+  // reduces the tax they collected, so it is kept out of revenue entirely.
   const salesTaxCreditFromRefunds = feeLines
     .filter(l => l.section === 'refunds' && l.type === 'Tax' && toNumber(l.amount) > 0)
     .reduce((sum, l) => sum + toNumber(l.amount), 0);
@@ -263,39 +312,111 @@ export function aggregateFinancials(data, dateRange) {
     .filter(e => {
       const title = (e.title || "").toLowerCase();
       const type = (e.type || "").toLowerCase();
-      const info = (e.info || "").toLowerCase();
-      return e.matched_category === "etsy_refunds" || 
+      return e.matched_category === "etsy_refunds" ||
              type.includes("refund") ||
              title.includes("refund to buyer for sales tax") ||
              title.includes("refund to buyer for vat");
     })
     .reduce((sum, e) => sum + Math.abs(toNumber(e.net)), 0);
 
-  // Statement lines are the authoritative source for monthly refund activity.
-  // Order refund_amount is a LIFETIME field — it may include refunds that posted in
-  // a different month than the sale (e.g., sold in April, refunded in May).
-  // Prefer statement-line refunds when available; fall back to order data only when
-  // no statement data exists for the period.
-  const etsyRefunds = refundsFromStatementLines > 0 ? refundsFromStatementLines : refundsFromOrders;
+  const refundOrderIdsOnStatement = new Set(
+    feeLines.filter(l => l.section === 'refunds' && l.order_id).map(l => String(l.order_id))
+  );
+  const orderRefundsWithoutStatement = allEtsyOrders.filter(o =>
+    !o.superseded &&
+    toNumber(o.refund_amount) > 0 &&
+    !refundOrderIdsOnStatement.has(String(o.order_id))
+  );
+  const orderRefundsDatedByRecording = orderRefundsWithoutStatement
+    .filter(o => {
+      const d = parseLocalDate(o.updated_date);
+      return d >= start && d <= end;
+    })
+    .reduce((sum, o) => sum + toNumber(o.refund_amount), 0);
+
+  const etsyRefunds = toNumber(refundsFromStatementLines + orderRefundsDatedByRecording);
+
   const refundDifference = Math.abs(refundsFromOrders - etsyRefundsFromLedger);
   const refundDifferencePercent = refundsFromOrders > 0 ? (refundDifference / refundsFromOrders) * 100 : 0;
   if (refundDifference > 0.01 && refundDifferencePercent > 5) {
     deduplicationWarnings.push(
       `Refund discrepancy detected: Orders show $${refundsFromOrders.toFixed(2)}, ` +
-      `Ledger shows $${etsyRefundsFromLedger.toFixed(2)}. Using order refunds (canonical source).`
+      `Ledger shows $${etsyRefundsFromLedger.toFixed(2)}. Statement refunds are used where they exist.`
     );
   }
-  
-  // 5) Custom Sales / Direct Revenue - sum ALL CustomSale records (pre_tax_amount as revenue)
+
+  // 5) Custom Sales / Direct Revenue — the pre-tax amount is income, tax is not
   const customSales = periodCustomSales
     .reduce((sum, s) => sum + toNumber(s.pre_tax_amount || s.gross_sale), 0);
-  
-  // Sales tax collected on Custom Sales (tracked separately, excluded from profit)
-  const customSalesTaxCollected = periodCustomSales.reduce((sum, s) => 
+  const customGrossSales = periodCustomSales
+    .reduce((sum, s) => sum + toNumber(s.gross_sale), 0);
+
+  // Sales tax collected on Custom Sales: hers to remit, never income
+  const customSalesTaxCollected = periodCustomSales.reduce((sum, s) =>
     sum + toNumber(s.sales_tax_collected), 0);
-  
-  // 6) Total Revenue (tax EXCLUDED — tax is collected for the buyer, not seller revenue)
-  const totalRevenue = (etsySales - etsyRefunds + salesTaxCreditFromRefunds) + squareInPersonRevenue + customSales;
+
+  // 6) Gross sales, refunds and net income, all three kept
+  const grossSalesByChannel = {
+    etsy: toNumber(etsyBuyerPayments + etsySalesFromStatementLines + taxRemovedFromStatementSales),
+    squareInPerson: toNumber(squareBuyerPayments),
+    custom: toNumber(customGrossSales),
+  };
+  const grossSales = toNumber(
+    grossSalesByChannel.etsy + grossSalesByChannel.squareInPerson + grossSalesByChannel.custom
+  );
+  const totalEtsySales = toNumber(grossSalesByChannel.etsy);
+  const refundsGross = toNumber(etsyRefunds + squareInPersonRefunds);
+
+  const totalRevenue = toNumber(
+    (etsySales - etsyRefunds) + (squareInPersonRevenue - squareInPersonRefunds) + customSales
+  );
+
+  // 7) Sales tax collected, net of tax refunded. Excluded from every income figure.
+  const salesTaxCollected = toNumber(
+    taxCollectedByEtsy + squareTaxCollected + customSalesTaxCollected +
+    taxRemovedFromStatementSales - salesTaxCreditFromRefunds
+  );
+
+  // Tax by jurisdiction where the statement records one. Whatever the statement does
+  // not name stays visible as "Not recorded", so the split always adds to the total.
+  const taxByJurisdiction = new Map();
+  feeLines
+    .filter(l => l.category === 'tax')
+    .forEach(line => {
+      const jurisdiction = jurisdictionFromStatementLine(line);
+      if (!jurisdiction) return;
+      taxByJurisdiction.set(
+        jurisdiction,
+        toNumber(taxByJurisdiction.get(jurisdiction)) + Math.abs(toNumber(line.amount))
+      );
+    });
+  const salesTaxByJurisdiction = [...taxByJurisdiction.entries()]
+    .map(([jurisdiction, amount]) => ({ jurisdiction, amount }))
+    .sort((a, b) => b.amount - a.amount);
+  const taxWithoutJurisdiction = toNumber(
+    salesTaxCollected - salesTaxByJurisdiction.reduce((sum, row) => sum + row.amount, 0)
+  );
+  if (taxWithoutJurisdiction > 0.005) {
+    salesTaxByJurisdiction.push({ jurisdiction: "Not recorded", amount: taxWithoutJurisdiction });
+  }
+
+  // 8) Data quality: what could not be placed, named rather than silently dropped
+  const dataQuality = [];
+  if (unpaidCancelledOrders.length > 0) {
+    dataQuality.push(
+      `${unpaidCancelledOrders.length} cancelled order${unpaidCancelledOrders.length === 1 ? "" : "s"} with no refund recorded ${unpaidCancelledOrders.length === 1 ? "was" : "were"} left out of revenue, because nothing was ever paid.`
+    );
+  }
+  if (orderRefundsWithoutStatement.length > 0) {
+    dataQuality.push(
+      `${orderRefundsWithoutStatement.length} refund${orderRefundsWithoutStatement.length === 1 ? "" : "s"} had no statement row, so ${orderRefundsWithoutStatement.length === 1 ? "it is" : "they are"} dated by when the order was last recorded, not by the sale date.`
+    );
+  }
+  if (statementSaleLines.length > 0) {
+    dataQuality.push(
+      `${statementSaleLines.length} statement sale row${statementSaleLines.length === 1 ? "" : "s"} had no matching order record; $${taxRemovedFromStatementSales.toFixed(2)} of tax was taken out so tax is not counted as revenue.`
+    );
+  }
 
   // 7) Revenue by Source breakdown (Etsy + Square in-person + each Custom Sales source)
   const SOURCE_KEYS = ["Squarespace", "Square", "In-Person/Cash", "Website", "Instagram", "Other"];
@@ -310,7 +431,7 @@ export function aggregateFinancials(data, dateRange) {
     customRevenueBySource[source] += toNumber(s.pre_tax_amount || s.gross_sale);
   });
   const revenueBySource = {
-    Etsy: etsySales - etsyRefunds + salesTaxCreditFromRefunds,
+    Etsy: etsySales - etsyRefunds,
     "In-Person (Square)": squareInPersonRevenue,
     ...customRevenueBySource,
   };
@@ -757,7 +878,11 @@ export function aggregateFinancials(data, dateRange) {
       salesTaxCreditFromRefunds, // Sales tax credited back from refunds (e.g., "Refund to buyer for sales tax")
       totalEtsySales,
       etsyRefunds,
-      netEtsySales: etsySales - etsyRefunds + salesTaxCreditFromRefunds, // CRITICAL: Net after refunds, tax excluded, plus tax credits
+      netEtsySales: etsySales - etsyRefunds, // Net after refunds; tax excluded and never added back as revenue
+      etsyBuyerPayments,
+      etsyBuyerPaidFees,
+      refundsGross,
+      salesTaxCollected,
       squareInPersonRevenue, // Square in-person sales (excluded from Etsy figures)
       squareInPersonRefunds,
       squareInPersonOrderCount: squareInPersonOrders.length,
@@ -811,6 +936,18 @@ export function aggregateFinancials(data, dateRange) {
       total: totalBusinessExpenses,
     },
     
+    // The basis every figure above was kept on, stated so no screen has to guess
+    basis,
+    basisLabel: BASIS_LABEL[basis],
+
+    // Gross and refunds kept separate from net, for the 1099-K reconciliation
+    grossSales,
+    grossSalesByChannel,
+    refundsGross,
+    salesTaxCollected,
+    salesTaxByJurisdiction,
+    dataQuality,
+
     // Grand totals
     totalRevenue,
     totalExpenses,

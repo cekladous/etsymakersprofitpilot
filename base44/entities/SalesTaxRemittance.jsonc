@@ -1,0 +1,68 @@
+{
+  "name": "SalesTaxRemittance",
+  "type": "object",
+  "properties": {
+    "owner_user_id": {
+      "type": "string",
+      "description": "User ID that owns this record"
+    },
+    "period_month": {
+      "type": "string",
+      "description": "The month this tax belongs to, as YYYY-MM"
+    },
+    "jurisdiction": {
+      "type": "string",
+      "description": "State or tax authority the tax was collected for, e.g. CO. Use 'Multiple' when one filing covers several."
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "etsy",
+        "direct",
+        "other"
+      ],
+      "default": "direct",
+      "description": "Who collected the tax. Etsy collects and remits its own; 'direct' means the seller is the merchant of record and the money is theirs to remit."
+    },
+    "collected": {
+      "type": "number",
+      "default": 0,
+      "description": "Tax collected in this month for this jurisdiction, as recorded here rather than derived from orders"
+    },
+    "remitted": {
+      "type": "number",
+      "default": 0,
+      "description": "Tax actually paid to the authority"
+    },
+    "remitted_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date the payment left the business account"
+    },
+    "reference": {
+      "type": "string",
+      "description": "Filing or confirmation number, so the payment can be traced to the authority's record"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "owner_user_id",
+    "period_month"
+  ],
+  "rls": {
+    "create": {
+      "data.owner_user_id": "{{user.id}}"
+    },
+    "read": {
+      "data.owner_user_id": "{{user.id}}"
+    },
+    "update": {
+      "data.owner_user_id": "{{user.id}}"
+    },
+    "delete": {
+      "data.owner_user_id": "{{user.id}}"
+    }
+  }
+}
