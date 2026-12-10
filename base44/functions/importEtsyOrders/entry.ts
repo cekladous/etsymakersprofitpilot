@@ -147,7 +147,7 @@ async function importForConnection(base44, conn, keystring) {
             if (r.status) fields.status = r.status;
             const names = [...new Set(txns.map((t) => String(t.title || "").trim()).filter(Boolean))];
             const units = txns.reduce((sum, t) => sum + (Number(t.quantity) || 0), 0);
-            if (!already.product_name && names.length) fields.product_name = names.join("; ");
+            if (!already.product_name && names.length) fields.product_name = names.join("\n");
             if (!already.number_of_items && units) fields.number_of_items = units;
             const changed = Object.entries(fields).filter(([k, v]) => String(v) !== String(already[k] ?? ""));
             if (!changed.length) return null;

@@ -19,7 +19,6 @@ import {
 import { Users, FileText, Calculator, Inbox } from "lucide-react";
 import TodayStrip from "@/components/home/TodayStrip";
 import WorkRow from "@/components/home/WorkRow";
-import UnlistedOrdersNote from "@/components/home/UnlistedOrdersNote";
 import OrderDetailSheet from "@/components/orders/OrderDetailSheet";
 import { findOrderFee } from "@/components/shared/netEarnings";
 import { todayISO } from "@/components/home/homeSignals";
@@ -31,6 +30,7 @@ const TABS = [
   { key: "today", label: "Due today" },
   { key: "week", label: "This week" },
   { key: "in_progress", label: "In progress" },
+  { key: "unconfirmed", label: "No ship-by date" },
   { key: "owed", label: "Owed" },
   { key: "completed", label: "Completed" },
 ];
@@ -41,6 +41,7 @@ const EMPTY = {
   today: { title: "Nothing due today", text: "The next deadline is further out." },
   week: { title: "Nothing due this week", text: "No ship-by or due dates in the next seven days." },
   in_progress: { title: "Nothing in progress", text: "No order waiting to go out and no quote waiting on a customer." },
+  unconfirmed: { title: "Nothing to confirm", text: "Every statement order without an Etsy ship-by date has been marked shipped." },
   owed: { title: "Nothing outstanding", text: "Every order and invoice is settled." },
   completed: { title: "Nothing shipped recently", text: "Orders you mark shipped stay here for a week." },
 };
@@ -269,8 +270,6 @@ export default function Welcome() {
           <div className="divide-y divide-stone-100">{rows.map(renderRow)}</div>
         )}
       </div>
-
-      {tab === "todo" && <UnlistedOrdersNote unlisted={list.unlisted} />}
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {QUICK_ACTIONS.map((action) => (

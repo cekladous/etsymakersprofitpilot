@@ -18,13 +18,14 @@ import {
   todayISO,
 } from "@/components/home/homeSignals";
 
-export const STATE_ORDER = ["overdue", "today", "week", "in_progress", "completed"];
+export const STATE_ORDER = ["overdue", "today", "week", "in_progress", "unconfirmed", "completed"];
 
 export const STATE_LABEL = {
   overdue: "Overdue",
   today: "Due today",
   week: "This week",
   in_progress: "In progress",
+  unconfirmed: "No ship-by date",
   completed: "Completed",
 };
 
@@ -87,7 +88,7 @@ export function sortItems(list) {
 
 /** The default view: everything open, grouped by state, empty groups left out. */
 export function groupOpen(open) {
-  return ["overdue", "today", "week", "in_progress"]
+  return ["overdue", "today", "week", "in_progress", "unconfirmed"]
     .map((state) => ({ state, items: sortItems(open.filter((item) => item.state === state)) }))
     .filter((group) => group.items.length > 0);
 }
@@ -129,6 +130,29 @@ export function buildWorkList({
       action: "ship",
       sortDate: order.shipBy || "",
       waitDays: 0,
+    });
+  }
+
+  // Statement imports with no ship-by date: Etsy never dated them, so they are
+  // never "due". They are still work — each one needs a shipping confirmation —
+  // so they get their own group instead of disappearing from the list.
+  for (const order of ship.unconfirmed) {
+    items.push({
+      key: `unconfirmed-${order.id}`,
+      kind: "order",
+      recordId: order.id,
+      title: order.item || "Item name not recorded",
+      shortTitle: shortTitleOf(order.item || "Item name not recorded"),
+      who: order.buyer_full_name || order.buyer_username || "Buyer name pending",
+      dateText: "No ship-by date from Etsy",
+      when: "No date",
+      state: "unconfirmed",
+      value: Number(order.order_total) || null,
+      badgeLabel: "Unconfirmed",
+      badgeTone: "stone",
+      action: "ship",
+      sortDate: "",
+      waitDays: dayDiff(order.sale_date, today) || 0,
     });
   }
 
@@ -265,26 +289,6 @@ export function buildWorkList({
     };
   });
 
-  // Statement-only orders with no ship-by date: not work, but never hidden either.
-  // They are surfaced under the list so nothing quietly disappears.
-  const unlisted = orders
-    .filter(
-      (order) =>
-        order &&
-        !order.superseded &&
-        !isCanceledOrder(order) &&
-        !(order.shipped_at || order.date_shipped) &&
-        !order.ship_by_date &&
-        order.source !== "etsy_api"
-    )
-    .map((order) => ({
-      id: order.id,
-      orderId: order.order_id,
-      saleDate: order.sale_date || "",
-      total: Number(order.order_total) || 0,
-    }))
-    .sort((a, b) => (a.saleDate < b.saleDate ? 1 : -1));
-
   const open = items.filter((item) => item.state !== "completed");
   const countState = (state) => open.filter((item) => item.state === state).length;
   const counts = {
@@ -293,6 +297,7 @@ export function buildWorkList({
     today: countState("today"),
     week: countState("week"),
     in_progress: countState("in_progress"),
+    unconfirmed: countState("unconfirmed"),
     owed: owedItems.length,
     completed: items.length - open.length,
   };
@@ -304,7 +309,8 @@ export function buildWorkList({
     .sort((a, b) =>
       a.sortDate === b.sortDate ? (b.value || 0) - (a.value || 0) : a.sortDate < b.sortDate ? -1 : 1
     );
-  const soonest = dated[0] || open[0] || null;
+  // An undated statement confirmation is never "next due": nothing is due.
+  const soonest = dated[0] || open.find((item) => item.state !== "unconfirmed") || null;
   const nextDue = soonest ? { state: soonest.state, when: soonest.when, title: soonest.shortTitle } : null;
 
   return {
@@ -315,11 +321,6 @@ export function buildWorkList({
     nextDue,
     owedTotal: owed.total,
     materials,
-    unlisted: {
-      count: unlisted.length,
-      total: Math.round(unlisted.reduce((sum, row) => sum + row.total, 0) * 100) / 100,
-      rows: unlisted,
-    },
   };
 }
 
@@ -334,8 +335,11 @@ export function summaryFor(counts) {
   if (counts.week > 0) {
     return `${counts.week} to ship this week · nothing overdue`;
   }
-  if (counts.todo > 0) {
-    return `${counts.todo} ${counts.todo === 1 ? "item" : "items"} in progress · nothing overdue`;
+  if (counts.in_progress > 0) {
+    return `${counts.in_progress} ${counts.in_progress === 1 ? "item" : "items"} in progress · nothing overdue`;
+  }
+  if (counts.unconfirmed > 0) {
+    return `${counts.unconfirmed} statement ${counts.unconfirmed === 1 ? "order needs" : "orders need"} a shipping confirmation`;
   }
   return "Nothing is waiting on you right now.";
 }

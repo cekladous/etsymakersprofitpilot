@@ -2,6 +2,7 @@ import React, { useState, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { useToast } from "@/components/ui/use-toast";
 import {
   Dialog,
   DialogContent,
@@ -228,6 +229,7 @@ const batchProcessWithRetry = async (items, batchSize, entityName, maxRetries = 
 
 export default function UnifiedEtsyStatementImport({ open, onOpenChange, embedded = false }) {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [importing, setImporting] = useState(false);
   const [preview, setPreview] = useState(null);
   const [importResult, setImportResult] = useState(null);
@@ -749,18 +751,32 @@ export default function UnifiedEtsyStatementImport({ open, onOpenChange, embedde
 
       // Background: track subscription usage and flag duplicates (non-blocking)
       // Track import usage for Free users
+      // The Subscription entity is admin-only, so the monthly import counter is
+      // written server-side from the verified session — the same path the API
+      // sync uses, so both kinds of import count against the Free cap.
       try {
-        const currentUser = await base44.auth.me();
-        const subscriptions = await base44.entities.Subscription.filter({
-          owner_user_id: currentUser.id
+        const usage = await base44.functions.invoke('manageSubscription', {
+          action: 'record_import'
         });
-        const subscription = subscriptions[0];
-
-        if (subscription?.plan_id === 'free') {
-          await base44.entities.Subscription.update(subscription.id, {
-            imports_used_this_month: (subscription.imports_used_this_month || 0) + 1
+        if (usage?.data?.allowed === false) {
+          toast({
+            title: 'Import saved',
+            description: "You have now used your plan's imports for this month.",
           });
         }
+      } catch (usageError) {
+        // Never silent: a counter that quietly stops advancing is a limit that
+        // quietly stops being enforced.
+        console.error('[Import] Usage could not be recorded:', usageError);
+        toast({
+          title: 'Import saved, usage not recorded',
+          description: 'Your monthly import count could not be updated. Please reload and check your plan.',
+          variant: 'destructive'
+        });
+      }
+
+      try {
+        const currentUser = await base44.auth.me();
         
         // Flag potential duplicates: orders with same date + amount from different sources
         const allOrders = await base44.entities.EtsyOrder.filter({ owner_user_id: currentUser.id });

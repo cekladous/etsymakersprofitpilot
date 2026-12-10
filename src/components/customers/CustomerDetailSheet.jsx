@@ -187,7 +187,7 @@ export default function CustomerDetailSheet({ customer, open, onOpenChange }) {
                     >
                       <div>
                         <div className="font-medium text-sm">{order.order_id}</div>
-                        <div className="text-xs text-stone-500">{order.product_name}</div>
+                        <div className="whitespace-pre-line text-xs text-stone-500">{order.product_name}</div>
                         <div className="text-xs text-stone-400 mt-1">
                           {format(new Date(order.sale_date), "MMM dd, yyyy")}
                         </div>

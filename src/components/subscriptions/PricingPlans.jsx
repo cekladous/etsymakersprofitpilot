@@ -86,24 +86,18 @@ export default function PricingPlans({ currentPlan }) {
     setDowngrading(true);
     setError('');
     try {
-      const user = await base44.auth.me();
-      const existing = await base44.entities.Subscription.filter({ owner_user_id: user.id });
-      const payload = {
+      // The Subscription entity is admin-only, so the seller's own plan change is
+      // written server-side from the verified session.
+      await base44.functions.invoke('manageSubscription', {
+        action: 'change_plan',
         plan_id: downgradeTarget.id,
-        status: 'active',
-        current_period_start: new Date().toISOString().slice(0, 10),
-        current_period_end: (() => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.toISOString().slice(0, 10); })(),
-        billing_notes: 'Downgraded from ' + currentName + ' to ' + downgradeTarget.name + ' on ' + new Date().toISOString().slice(0, 10)
-      };
-      if (existing[0]) {
-        await base44.entities.Subscription.update(existing[0].id, payload);
-      } else {
-        await base44.entities.Subscription.create({ owner_user_id: user.id, ...payload });
-      }
+      });
       window.location.reload();
     } catch (err) {
+      // Show what the server actually said. A generic message is what let a
+      // blocked write stay invisible.
       console.error('Downgrade error:', err);
-      setError('Could not change your plan. Please try again or contact support.');
+      setError(err?.response?.data?.error || err?.message || 'Could not change your plan.');
       setDowngrading(false);
     }
   };

@@ -141,7 +141,8 @@ export function buildOrder(receipt, transactions, payments, userId) {
     // the neutral inperson_square rather than inperson_square_card.
     ...(isSquarePosReceipt(receipt) ? { order_type: "inperson_square", payment_type: "square" } : {}),
     sku: [...new Set(skus)].join("; "),
-    product_name: [...new Set(titles)].join("; "),
+    // One title per line, so a title containing a semicolon stays one title.
+    product_name: [...new Set(titles)].join("\n"),
     order_value: round(itemTotal),
     discount_amount: round(discount),
     shipping_charged: round(shipping),

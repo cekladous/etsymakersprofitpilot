@@ -232,7 +232,7 @@ export default function OrderDetailSheet({ order, orderFees, settings, open, onO
               {order.product_name && (
                 <div>
                   <p className="text-xs text-stone-500 mb-1">Product</p>
-                  <p className="font-medium text-stone-900">{order.product_name}</p>
+                  <p className="whitespace-pre-line font-medium text-stone-900">{order.product_name}</p>
                 </div>
               )}
               {order.sku && (

@@ -3,7 +3,7 @@
 // balance corrects itself the moment a payment is linked.
 
 import { isCanceledOrder } from "@/components/shared/paymentStatus";
-import { itemLabel, needsShipping } from "@/components/shared/orderShipping";
+import { itemLabel, needsShipping, unconfirmedShipment } from "@/components/shared/orderShipping";
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -57,8 +57,17 @@ export function shippingWork(orders = []) {
   });
   const dated = open.filter((o) => o.shipBy).sort((a, b) => (a.shipBy < b.shipBy ? -1 : 1));
 
+  // Statement imports: no ship-by date and no shipment recorded, so the app
+  // cannot say whether they went out. Newest first — these are confirmations,
+  // never deadlines.
+  const unconfirmed = orders
+    .filter(unconfirmedShipment)
+    .map((o) => ({ ...o, item: itemLabel(o) }))
+    .sort((a, b) => ((a.sale_date || "") < (b.sale_date || "") ? 1 : -1));
+
   return {
     count: open.length,
+    unconfirmed,
     overdue: overdue.length,
     dueSoon: dueSoon.length,
     undated: open.length - dated.length,

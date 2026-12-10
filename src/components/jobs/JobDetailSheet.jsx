@@ -183,7 +183,7 @@ export default function JobDetailSheet({ job, open, onOpenChange }) {
                     <div className="flex justify-between items-center">
                       <div>
                         <span className="font-medium">{order.order_id}</span>
-                        <p className="text-sm text-stone-500">{order.product_name || order.sku}</p>
+                        <p className="whitespace-pre-line text-sm text-stone-500">{order.product_name || order.sku}</p>
                       </div>
                       <span className="font-medium text-emerald-600">
                         ${(order.gross_total || 0).toFixed(2)}

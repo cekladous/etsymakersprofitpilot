@@ -369,7 +369,7 @@ export default function JobFormDialog({ open, onOpenChange, job, onClose }) {
                     />
                     <label htmlFor={`order-${order.id}`} className="text-sm cursor-pointer flex-1">
                       <span className="font-medium">{order.order_id}</span>
-                      <span className="text-stone-500 ml-2">{order.product_name || order.sku}</span>
+                      <span className="whitespace-pre-line text-stone-500 ml-2">{order.product_name || order.sku}</span>
                     </label>
                   </div>
                 ))}

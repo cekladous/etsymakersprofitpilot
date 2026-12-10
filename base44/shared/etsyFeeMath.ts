@@ -44,13 +44,14 @@ export function feeBase(order) {
 /**
  * Etsy charges the listing fee per listing renewal ($0.20), not per unit: three units
  * of the same listing in one order is one renewal. The imports store the distinct SKUs
- * (or, failing that, the distinct product titles) joined with "; ".
+ * joined with "; " and the distinct product titles one per line, so a title that
+ * contains a semicolon stays a single title.
  */
 export function listingRenewalCount(order) {
   for (const field of ["sku", "product_name"]) {
     const raw = order?.[field];
     if (typeof raw !== "string") continue;
-    const distinct = new Set(raw.split(";").map((v) => v.trim()).filter(Boolean));
+    const distinct = new Set(raw.split(/\n|;\s/).map((v) => v.trim()).filter(Boolean));
     if (distinct.size > 0) return distinct.size;
   }
   return 1;
