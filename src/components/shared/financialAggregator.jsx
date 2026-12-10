@@ -161,12 +161,16 @@ export function aggregateFinancials(data, dateRange, options = {}) {
   // CRITICAL: Prevent double-counting Etsy transactions
   // Rule: EtsyStatementLine is CANONICAL source (from Monthly Statement CSV)
   //       If EtsyStatementLine has source_etsy_order_id, EXCLUDE that EtsyOrder from calculations
-  const periodStatementLines = filterByDate(Array.isArray(data.etsyStatementLines) ? data.etsyStatementLines : [], "transaction_date")
+  // Every statement line from an import that has not been replaced, BEFORE the period
+  // filter. The period set drives the figures; this set is also what decides whether a
+  // statement owns a refund, and a refund owned in one month is owned in all of them.
+  const validStatementLines = (Array.isArray(data.etsyStatementLines) ? data.etsyStatementLines : [])
     .filter(line => {
       if (!line.import_id) return false;
       const lineImport = (data.etsyStatementImports || []).find(imp => imp.id === line.import_id);
       return lineImport && lineImport.status !== 'replaced';
     });
+  const periodStatementLines = filterByDate(validStatementLines, "transaction_date");
 
   // A month that has a statement CSV is owned by the statement: the Etsy API ledger's
   // copy of that month is dropped, never added. Every figure below that reads statement
@@ -319,22 +323,30 @@ export function aggregateFinancials(data, dateRange, options = {}) {
     })
     .reduce((sum, e) => sum + Math.abs(toNumber(e.net)), 0);
 
+  // Any statement, in any month, that records a refund for this order owns that refund.
+  // Restricting this to the period's lines made an order whose refund posted in a
+  // different month look like it had no statement row, so its refund was counted twice.
   const refundOrderIdsOnStatement = new Set(
-    feeLines.filter(l => l.section === 'refunds' && l.order_id).map(l => String(l.order_id))
+    validStatementLines.filter(l => l.section === 'refunds' && l.order_id).map(l => String(l.order_id))
   );
   const orderRefundsWithoutStatement = allEtsyOrders.filter(o =>
     !o.superseded &&
     toNumber(o.refund_amount) > 0 &&
     !refundOrderIdsOnStatement.has(String(o.order_id))
   );
-  const orderRefundsDatedByRecording = orderRefundsWithoutStatement
+  // A refund that exists only on the order has no posting date of its own, so it is
+  // dated by the order's sale date, which never moves. It must never be dated by
+  // updated_date: every sync, backfill or edit rewrites that field, so it drags years
+  // of old refunds into whichever month happened to be written last. That is what put
+  // $2,380.84 of 2023-2025 refunds into December 2026 and turned the month negative.
+  const orderRefundsDatedBySale = orderRefundsWithoutStatement
     .filter(o => {
-      const d = parseLocalDate(o.updated_date);
+      const d = parseLocalDate(o.sale_date);
       return d >= start && d <= end;
     })
     .reduce((sum, o) => sum + toNumber(o.refund_amount), 0);
 
-  const etsyRefunds = toNumber(refundsFromStatementLines + orderRefundsDatedByRecording);
+  const etsyRefunds = toNumber(refundsFromStatementLines + orderRefundsDatedBySale);
 
   const refundDifference = Math.abs(refundsFromOrders - etsyRefundsFromLedger);
   const refundDifferencePercent = refundsFromOrders > 0 ? (refundDifference / refundsFromOrders) * 100 : 0;
@@ -409,7 +421,7 @@ export function aggregateFinancials(data, dateRange, options = {}) {
   }
   if (orderRefundsWithoutStatement.length > 0) {
     dataQuality.push(
-      `${orderRefundsWithoutStatement.length} refund${orderRefundsWithoutStatement.length === 1 ? "" : "s"} had no statement row, so ${orderRefundsWithoutStatement.length === 1 ? "it is" : "they are"} dated by when the order was last recorded, not by the sale date.`
+      `${orderRefundsWithoutStatement.length} refund${orderRefundsWithoutStatement.length === 1 ? "" : "s"} had no statement row, so ${orderRefundsWithoutStatement.length === 1 ? "it is" : "they are"} dated by the order's sale date, because no posting date was ever recorded for them.`
     );
   }
   if (statementSaleLines.length > 0) {
