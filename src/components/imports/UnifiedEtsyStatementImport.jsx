@@ -17,19 +17,35 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { format } from "date-fns";
 import { AlertCircle, CheckCircle2, FileText, Loader2, Upload } from "lucide-react";
 
-// Generate stable line_uid from transaction data.
-// The row index is part of the key: Etsy statements contain genuinely repeated
-// rows (e.g. eleven identical "Credit for listing fee" $0.20 lines on one day),
-// and without it those distinct rows collapsed onto the same key.
-const generateLineUID = (date, type, amount, description, orderId, month, rowIndex = 0) => {
-  const str = `${date}|${type}|${amount}|${description}|${orderId || ''}|${month}|${rowIndex}`;
+// A statement line is identified by the charge itself: its date, type, amount,
+// description, the order it belongs to, and the listing or reference Etsy prints
+// in the Info column. The month is only a prefix, never the identity.
+//
+// Etsy repeats genuinely identical charges (eleven 20c Etsy Plus listing credits
+// on one day, the same listing renewed twice), so an occurrence counter keeps
+// those apart. Two things this fixes: keying without Info made two different
+// listings renewed on the same day at the same price collapse onto one key and
+// read as one fee recorded four times; keying on the row's position made a
+// reordered re-import of the same file create duplicates.
+//
+// base44/shared/statementLineUid.ts mirrors this rule for the one-off remap.
+const hash36 = (str) => {
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
+    hash = ((hash << 5) - hash) + str.charCodeAt(i);
     hash = hash & hash;
   }
-  return `${month}_${Math.abs(hash).toString(36)}`;
+  return Math.abs(hash).toString(36);
+};
+
+const createLineUID = () => {
+  const seen = new Map();
+  return (date, type, amount, description, orderId, info, month) => {
+    const base = `${date}|${type}|${amount}|${description}|${orderId || ''}|${info || ''}`;
+    const occurrence = seen.get(base) || 0;
+    seen.set(base, occurrence + 1);
+    return `${month}_${hash36(base)}${occurrence ? `_${occurrence}` : ''}`;
+  };
 };
 
 // Parse helpers
@@ -1113,6 +1129,9 @@ export default function UnifiedEtsyStatementImport({ open, onOpenChange, embedde
       }
     });
 
+    // One counter per file, so genuinely repeated charges stay apart.
+    const nextLineUID = createLineUID();
+
     classifiedRows.forEach(({ row, idx, classification }) => {
       const dateVal = row["Date"] || row["Order Date"] || row["Sale Date"];
       const transactionDate = parseDate(dateVal);
@@ -1150,7 +1169,7 @@ export default function UnifiedEtsyStatementImport({ open, onOpenChange, embedde
         ? (feesTaxes || net)
         : amount;
 
-      const lineUID = generateLineUID(transactionDate, type, effectiveAmount, title, classification.order_id || "", statementMonth, idx);
+      const lineUID = nextLineUID(transactionDate, type, effectiveAmount, title, classification.order_id || "", info, statementMonth);
 
       // Create raw line for this transaction
       const rawLine = {

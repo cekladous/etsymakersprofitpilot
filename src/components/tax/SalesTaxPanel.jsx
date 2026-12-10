@@ -88,7 +88,10 @@ export default function SalesTaxPanel() {
         collected: fd.salesTaxCollected || 0,
         directTax,
         remitted,
-        balance: (fd.salesTaxCollected || 0) - remitted,
+        // Etsy collects and remits its own sales tax, so only tax on sales where she is
+        // the merchant of record is hers to pay. Comparing all collected tax against
+        // remittances showed a liability she does not owe.
+        balance: directTax - remitted,
       };
     });
 
