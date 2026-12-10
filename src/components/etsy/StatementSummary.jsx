@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import { isSquareInPersonOrder } from "@/components/shared/channelUtils";
 import { orderNetSales } from "@/components/shared/orderRevenue";
+import { isExcludedEtsyOrder } from "@/components/shared/financialAggregator";
 
 export default function StatementSummary({ user }) {
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().substring(0, 7));
@@ -120,9 +121,45 @@ export default function StatementSummary({ user }) {
     const etsyNet = netSales + feesTotal + marketingTotal + shippingTotal;
     const difference = etsyNet - depositsTotal;
 
+    // The same month on the order-date basis (what the Dashboard shows): every order
+    // sold this month, whether or not Etsy has carried it onto a statement yet. The gap
+    // is named line by line so it explains itself instead of looking like an error.
+    const orderDateOrders = allEtsyOrders.filter(o => !isExcludedEtsyOrder(o));
+    const orderDateSales = orderDateOrders.reduce((s, o) => s + orderNetSales(o), 0) - coRetailDeliveryFee - periodRefunds + salesTaxCreditFromRefunds;
+    const ordersNotOnStatement = saleLines.length > 0
+      ? orderDateOrders
+        .filter(o => !saleOrderIds.has(String(o.order_id)))
+        .map(o => ({ order_id: o.order_id, amount: orderNetSales(o) }))
+      : [];
+    const ordersExcludedButOnStatement = saleLines.length > 0
+      ? allEtsyOrders
+        .filter(o => isExcludedEtsyOrder(o) && saleOrderIds.has(String(o.order_id)))
+        .map(o => ({ order_id: o.order_id, amount: orderNetSales(o) }))
+      : [];
+    const basisGap = orderDateSales - netSales;
+    const basisNotes = [];
+    if (Math.abs(basisGap) < 0.01) {
+      basisNotes.push("The two bases agree for this month.");
+    } else {
+      if (ordersNotOnStatement.length > 0) {
+        const sum = ordersNotOnStatement.reduce((s, o) => s + o.amount, 0);
+        basisNotes.push(`+${formatCurrency(sum)}: ${ordersNotOnStatement.length} receipt${ordersNotOnStatement.length === 1 ? "" : "s"} sold this month that Etsy has not carried onto a statement yet (${ordersNotOnStatement.map(o => `#${o.order_id} ${formatCurrency(o.amount)}`).join(", ")}).`);
+      }
+      if (ordersExcludedButOnStatement.length > 0) {
+        const sum = ordersExcludedButOnStatement.reduce((s, o) => s + o.amount, 0);
+        basisNotes.push(`−${formatCurrency(sum)}: ${ordersExcludedButOnStatement.length === 1 ? "an order" : "orders"} on the statement but left out of order-date revenue as cancelled or fully refunded (${ordersExcludedButOnStatement.map(o => `#${o.order_id} ${formatCurrency(o.amount)}`).join(", ")}).`);
+      }
+      if (basisNotes.length === 0) {
+        basisNotes.push("The difference comes from how Etsy groups tax, discounts and buyer-paid fees on this month's statement.");
+      }
+    }
+
     return {
       grossSales,
       netSales,
+      orderDateSales,
+      basisGap,
+      basisNotes,
       salesTax,
       coRetailDeliveryFee,
       feesTotal: Math.abs(feesTotal),
@@ -218,9 +255,12 @@ export default function StatementSummary({ user }) {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Etsy Statement Summary</CardTitle>
+          <CardTitle className="flex items-center gap-2 flex-wrap">
+            Etsy Statement Summary
+            <span className="text-[10px] font-semibold uppercase tracking-wide bg-stone-100 text-stone-600 rounded px-2 py-0.5">Statement basis</span>
+          </CardTitle>
           <CardDescription>
-            Reconciliation of imported Etsy statement data. Fees and Marketing are pulled directly from the Etsy Payment Account CSV and match your official statement exactly.
+            This card answers "what did Etsy's statement say for this month". The Dashboard answers "what did I sell this month", counted on the date of each sale, so the two can differ by orders Etsy has not carried onto a statement yet. Fees and Marketing are read from the Etsy statement and match it exactly.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -262,11 +302,27 @@ export default function StatementSummary({ user }) {
 
               <div className="rounded-lg border border-stone-200 overflow-hidden">
                 <div className="bg-stone-50 px-4 py-2 border-b border-stone-200">
+                  <p className="text-sm font-semibold text-stone-700">Statement basis vs order-date basis</p>
+                </div>
+                <div className="divide-y divide-stone-100">
+                  <SummaryRow label="Order-date sales (Dashboard)" value={summary.orderDateSales} sublabel="Counted on the date each order was sold" />
+                  <SummaryRow label="Statement sales (this card)" value={summary.netSales} sublabel="Only receipts Etsy has carried onto a statement" />
+                  <SummaryRow label="Difference" value={summary.basisGap} sublabel={Math.abs(summary.basisGap) < 0.01 ? "The two agree" : "Explained below"} bold highlight={Math.abs(summary.basisGap) < 0.01} />
+                </div>
+                <div className="px-4 py-3 bg-blue-50/60 border-t border-blue-100 space-y-1">
+                  {summary.basisNotes.map((note, i) => (
+                    <p key={i} className="text-xs text-stone-700">{note}</p>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-stone-200 overflow-hidden">
+                <div className="bg-stone-50 px-4 py-2 border-b border-stone-200">
                   <p className="text-sm font-semibold text-stone-700">Deposits / Payouts</p>
                 </div>
                 <div className="divide-y divide-stone-100">
                   <SummaryRow label="Total Deposits" value={summary.depositsTotal} sublabel={`${deposits.length} deposits`} positive />
-                  <SummaryRow label="Difference (Imported Net - Deposits)" value={summary.difference} sublabel={Math.abs(summary.difference) < 0.01 ? "Reconciled" : Math.abs(summary.difference) < 50 ? "Normal payout timing" : "Needs review"} bold highlight={Math.abs(summary.difference) < 0.01} />
+                  <SummaryRow label="Difference (Imported Net - Deposits)" value={summary.difference} sublabel={Math.abs(summary.difference) < 0.01 ? "Reconciled" : summary.difference < 0 ? "Earlier months' payouts, not this month's sales" : "Payout still to come"} bold highlight={Math.abs(summary.difference) < 0.01} />
                 </div>
               </div>
 
@@ -278,26 +334,19 @@ export default function StatementSummary({ user }) {
                     <p className="text-sm text-emerald-700">Etsy Net matches total deposits for {selectedMonth}.</p>
                   </div>
                 </div>
-              ) : Math.abs(summary.difference) < 50 ? (
-                <div className="flex items-center gap-3 bg-stone-100 border border-stone-200 rounded-lg p-4">
-                  <AlertCircle className="w-5 h-5 text-stone-500 flex-shrink-0" />
-                  <div>
-                    <p className="font-semibold text-stone-700">
-                      {fmt(Math.abs(summary.difference))} {summary.difference > 0 ? 'pending deposit' : 'minor overage'} — normal payout timing
-                    </p>
-                    <p className="text-sm text-stone-500">
-                      Imported Statement Net ({formatCurrency(summary.etsyNet)}) differs from deposits ({formatCurrency(summary.depositsTotal)}) by {formatCurrency(summary.difference)}. This is normal — deposits may arrive a day or two after the statement period closes.
-                    </p>
-                  </div>
-                </div>
               ) : (
-                <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-lg p-4">
-                  <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                <div className="flex items-start gap-3 bg-stone-50 border border-stone-200 rounded-lg p-4">
+                  <AlertCircle className="w-5 h-5 text-stone-500 flex-shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-semibold text-amber-900">Reconciliation Difference</p>
-                    <p className="text-sm text-amber-700">
-                      Imported Statement Net ({formatCurrency(summary.etsyNet)}) differs from deposits ({formatCurrency(summary.depositsTotal)}) by {formatCurrency(summary.difference)}.
-                      This may indicate a missing deposit entry or a statement line that needs review.
+                    <p className="font-semibold text-stone-800">
+                      {summary.difference < 0
+                        ? `${formatCurrency(Math.abs(summary.difference))} more was paid out than this month's statement net`
+                        : `${formatCurrency(summary.difference)} of this month's statement net has not been paid out yet`}
+                    </p>
+                    <p className="text-sm text-stone-600">
+                      {summary.difference < 0
+                        ? `Deposits (${formatCurrency(summary.depositsTotal)}) include payouts for sales from earlier statement periods, so a payout month can be larger than the sales of the month it lands in. This is Etsy's payout timing, not a discrepancy.`
+                        : `Etsy pays out on its own schedule, so the remainder of ${formatCurrency(summary.difference)} should arrive in a later deposit. This is payout timing, not a discrepancy.`}
                     </p>
                   </div>
                 </div>

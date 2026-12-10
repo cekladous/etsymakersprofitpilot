@@ -664,7 +664,7 @@ export default function Dashboard() {
           </div>
         </Link>
         <div className="bg-gradient-to-br from-emerald-50 to-blue-50 rounded-xl border border-emerald-200 p-4">
-          <p className="text-xs font-semibold text-stone-600 uppercase">Total Revenue</p>
+          <p className="text-xs font-semibold text-stone-600 uppercase">Total Revenue <span className="text-[9px] font-medium normal-case text-stone-400">order-date basis</span></p>
           <p className="text-2xl font-bold text-stone-900 mt-1">${metrics.periodRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
           <div className="flex justify-between text-xs text-stone-600 mt-2 pt-2 border-t border-stone-200 flex-wrap gap-1">
             <span>Etsy: ${financialData.revenue.netEtsySales.toFixed(0)}</span>
@@ -675,6 +675,10 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+
+      <p className="text-xs text-stone-500 -mt-3 mb-6">
+        Revenue is counted on the date of the sale, so a month includes orders Etsy has not paid out yet. The Reconciliation tab under Etsy Sales shows the same month on Etsy's statement basis and names any difference.
+      </p>
 
       {/* Revenue by Source */}
       <RevenueBySourceCard financialData={financialData} />
