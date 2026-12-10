@@ -41,6 +41,7 @@ import { useToast } from "@/components/ui/use-toast";
 
 import { ALL_EXPENSE_CATEGORIES, CATEGORY_COLORS as categoryColors } from "@/components/shared/expenseCategories";
 import { collectDrillDownItems } from "@/components/monthly/collectDrillDownItems";
+import ImportCoveragePanel from "@/components/imports/ImportCoveragePanel";
 
 const CATEGORIES = ALL_EXPENSE_CATEGORIES;
 
@@ -1142,6 +1143,8 @@ export default function Expenses() {
           </Button>
         </div>
       </PageHeader>
+
+      <ImportCoveragePanel sources={["expenses"]} className="mb-4" />
 
       <ImportHistoryPanel kinds={["expenses"]} className="mb-4" />
 

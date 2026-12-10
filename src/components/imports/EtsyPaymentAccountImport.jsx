@@ -1,7 +1,7 @@
 import React, { useState, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { logImport, monthFromDates } from "@/lib/importLog";
+import { logImport, monthRangeFromDates } from "@/lib/importLog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -192,11 +192,13 @@ export default function EtsyPaymentAccountImport({ open, onOpenChange, embedded 
     },
     onSuccess: (result) => {
       const rows = pendingData?.parsedData?.rows || [];
+      const covered = monthRangeFromDates(rows.map((r) => r.date || r.transaction_date));
       logImport({
         kind: "payment_account",
         fileName: pendingData?.fileName || "Payment account CSV",
         rows: rows.length,
-        coveredMonth: monthFromDates(rows.map((r) => r.date || r.transaction_date)),
+        coveredFrom: covered.from,
+        coveredTo: covered.to,
       });
       setImportResult(result);
       queryClient.invalidateQueries({ queryKey: ["etsy-orders"] });

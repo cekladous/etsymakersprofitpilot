@@ -24,6 +24,9 @@ const KIND_LABEL = {
   inventory: 'Inventory',
   products: 'Products',
   ledger: 'Etsy ledger',
+  square: 'Square transactions',
+  shopify: 'Shopify sales',
+  squarespace: 'Squarespace sales',
 };
 
 const monthKey = (d) => {

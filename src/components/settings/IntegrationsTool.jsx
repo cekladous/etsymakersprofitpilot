@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { ShoppingBag, Square, Upload, Link2, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import PlatformSalesImport from '@/components/imports/PlatformSalesImport';
+import ImportCoveragePanel from '@/components/imports/ImportCoveragePanel';
 import SquareConnectCard from '@/components/settings/SquareConnectCard';
 import EtsyConnectCard from '@/components/settings/EtsyConnectCard';
 import IntegrationGuide from '@/components/settings/IntegrationGuide';
@@ -66,6 +67,8 @@ export default function IntegrationsTool() {
       <div className="mb-6">
         <EtsyConnectCard />
       </div>
+
+      <ImportCoveragePanel sources={['square', 'shopify', 'squarespace']} className="mb-6" compact />
 
       <div className="grid md:grid-cols-2 gap-6">
         {/* Square */}

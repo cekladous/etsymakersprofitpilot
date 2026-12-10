@@ -23,10 +23,18 @@
       "type": "string",
       "description": "YYYY-MM of the period the imported file covers, so the history can show which month was uploaded"
     },
+    "covered_from": {
+      "type": "string",
+      "description": "YYYY-MM the imported file starts covering. Set from the dates actually in the file, so a multi-month export is not recorded as a single month and its coverage is not understated."
+    },
+    "covered_to": {
+      "type": "string",
+      "description": "YYYY-MM the imported file stops covering, read from the dates in the file. Together with covered_from this is what lets the app name the months nothing has been loaded for."
+    },
     "channel": {
       "type": "string",
       "default": "etsy",
-      "description": "What was imported: etsy, orders, payment_account, platform_sales, expenses, inventory, products"
+      "description": "What was imported: etsy, orders, payment_account, platform_sales, expenses, inventory, products, square, shopify, squarespace"
     },
     "status": {
       "type": "string",
@@ -34,6 +42,11 @@
         "success",
         "partial",
         "failed"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
       ],
       "default": "success",
       "description": "Import status"

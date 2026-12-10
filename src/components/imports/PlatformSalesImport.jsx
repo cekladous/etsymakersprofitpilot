@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/components/auth/AuthProvider";
 import CSVImporter from "@/components/shared/CSVImporter";
+import { logImport, monthRangeFromDates } from "@/lib/importLog";
 
 const parseMoney = (v) => {
   if (!v) return 0;
@@ -295,6 +296,9 @@ export default function PlatformSalesImport({ open, onOpenChange, platform }) {
 
     const toCreate = [];
     const skipped = [];
+    // Every row the file contains, including the ones skipped as duplicates: the month was
+    // still covered by this file, so it must not be reported as missing later.
+    const coveredDates = [];
 
     for (const row of rows) {
       const parsed = parseRow(row);
@@ -302,6 +306,7 @@ export default function PlatformSalesImport({ open, onOpenChange, platform }) {
         skipped.push({ row, reason: "Missing total or subtotal amount" });
         continue;
       }
+      coveredDates.push(parsed.date);
       const descKey = parsed.description;
       if (descKey && existingKeys.has(descKey)) {
         skipped.push({ row, reason: "Duplicate order already imported" });
@@ -332,6 +337,17 @@ export default function PlatformSalesImport({ open, onOpenChange, platform }) {
       const created = await base44.entities.CustomSale.bulkCreate(toCreate);
       added = created.length;
     }
+
+    // Record the period this file covered, so the import screen can say which months are
+    // loaded and name the ones nothing has been loaded for.
+    const covered = monthRangeFromDates(coveredDates);
+    await logImport({
+      kind: platform,
+      fileName: config?.title || "Platform sales CSV",
+      rows: added,
+      coveredFrom: covered.from,
+      coveredTo: covered.to,
+    });
 
     queryClient.invalidateQueries({ queryKey: ["custom-sales"] });
 

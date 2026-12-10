@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Upload, Loader2, AlertCircle, CheckCircle2, Copy } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { logImport, monthFromDates } from '@/lib/importLog';
+import { logImport, monthRangeFromDates } from '@/lib/importLog';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/use-toast';
@@ -181,11 +181,15 @@ export default function ChasePDFImport({ open, onOpenChange }) {
         return { importedCount, totalFound: transactions.length };
     },
     onSuccess: ({ importedCount, totalFound }) => {
+      // The whole period the statement covered, not just its last month, so a file that
+      // spans several months is never recorded as covering only one of them.
+      const covered = monthRangeFromDates(transactions.map((t) => t.date));
       logImport({
         kind: 'expenses',
         fileName: file?.name || 'Expense statement',
         rows: importedCount,
-        coveredMonth: monthFromDates(transactions.map((t) => t.date)),
+        coveredFrom: covered.from,
+        coveredTo: covered.to,
       });
       toast({
         title: 'Import Successful',
