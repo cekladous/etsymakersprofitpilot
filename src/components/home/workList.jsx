@@ -265,6 +265,26 @@ export function buildWorkList({
     };
   });
 
+  // Statement-only orders with no ship-by date: not work, but never hidden either.
+  // They are surfaced under the list so nothing quietly disappears.
+  const unlisted = orders
+    .filter(
+      (order) =>
+        order &&
+        !order.superseded &&
+        !isCanceledOrder(order) &&
+        !(order.shipped_at || order.date_shipped) &&
+        !order.ship_by_date &&
+        order.source !== "etsy_api"
+    )
+    .map((order) => ({
+      id: order.id,
+      orderId: order.order_id,
+      saleDate: order.sale_date || "",
+      total: Number(order.order_total) || 0,
+    }))
+    .sort((a, b) => (a.saleDate < b.saleDate ? 1 : -1));
+
   const open = items.filter((item) => item.state !== "completed");
   const countState = (state) => open.filter((item) => item.state === state).length;
   const counts = {
@@ -295,6 +315,11 @@ export function buildWorkList({
     nextDue,
     owedTotal: owed.total,
     materials,
+    unlisted: {
+      count: unlisted.length,
+      total: Math.round(unlisted.reduce((sum, row) => sum + row.total, 0) * 100) / 100,
+      rows: unlisted,
+    },
   };
 }
 

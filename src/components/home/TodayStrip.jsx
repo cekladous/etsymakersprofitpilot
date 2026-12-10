@@ -41,30 +41,42 @@ function Chip({ icon: Icon, label, value, tone, onClick }) {
  * The only three things that are genuinely about today, as one quiet strip
  * rather than cards. Each one opens the filtered view of the list below.
  */
-export default function TodayStrip({ nextDue, overdue, owedTotal, onSelect }) {
+export default function TodayStrip({ nextDue, overdue, owedTotal, loading, onSelect }) {
+  // While the records are still loading the strip must not claim anything is
+  // clear: an empty load and a settled account look identical until it lands.
+  const pending = loading ? "Loading…" : null;
+
   return (
     <div className="mt-5 grid grid-cols-1 divide-y divide-stone-100 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
       <Chip
         icon={Truck}
         label="Next due"
-        value={nextDue ? `${nextDue.when} · ${nextDue.title}` : "Nothing due"}
+        value={pending || (nextDue ? `${nextDue.when} · ${nextDue.title}` : "Nothing due")}
         tone={
-          nextDue ? (nextDue.state === "overdue" ? "rose" : nextDue.state === "today" ? "amber" : "plain") : "calm"
+          loading
+            ? "calm"
+            : nextDue
+              ? nextDue.state === "overdue"
+                ? "rose"
+                : nextDue.state === "today"
+                  ? "amber"
+                  : "plain"
+              : "calm"
         }
         onClick={() => onSelect(nextDue ? nextDue.state : "todo")}
       />
       <Chip
         icon={Clock}
         label="Overdue"
-        value={overdue > 0 ? `${overdue} ${overdue === 1 ? "item" : "items"}` : "Nothing overdue"}
-        tone={overdue > 0 ? "rose" : "calm"}
+        value={pending || (overdue > 0 ? `${overdue} ${overdue === 1 ? "item" : "items"}` : "Nothing overdue")}
+        tone={!loading && overdue > 0 ? "rose" : "calm"}
         onClick={() => onSelect("overdue")}
       />
       <Chip
         icon={Wallet}
         label="Money outstanding"
-        value={owedTotal > 0 ? money(owedTotal) : "All settled"}
-        tone={owedTotal > 0 ? "amber" : "calm"}
+        value={pending || (owedTotal > 0 ? money(owedTotal) : "All settled")}
+        tone={!loading && owedTotal > 0 ? "amber" : "calm"}
         onClick={() => onSelect("owed")}
       />
     </div>

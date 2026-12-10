@@ -19,6 +19,7 @@ import {
 import { Users, FileText, Calculator, Inbox } from "lucide-react";
 import TodayStrip from "@/components/home/TodayStrip";
 import WorkRow from "@/components/home/WorkRow";
+import UnlistedOrdersNote from "@/components/home/UnlistedOrdersNote";
 import OrderDetailSheet from "@/components/orders/OrderDetailSheet";
 import { findOrderFee } from "@/components/shared/netEarnings";
 import { todayISO } from "@/components/home/homeSignals";
@@ -212,6 +213,7 @@ export default function Welcome() {
         nextDue={list.nextDue}
         overdue={list.counts.overdue}
         owedTotal={list.owedTotal}
+        loading={ordersLoading}
         onSelect={setTab}
       />
 
@@ -267,6 +269,8 @@ export default function Welcome() {
           <div className="divide-y divide-stone-100">{rows.map(renderRow)}</div>
         )}
       </div>
+
+      {tab === "todo" && <UnlistedOrdersNote unlisted={list.unlisted} />}
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {QUICK_ACTIONS.map((action) => (
