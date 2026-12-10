@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Users, FileText, Calculator, Inbox } from "lucide-react";
 import TodayStrip from "@/components/home/TodayStrip";
+import GettingStarted from "@/components/home/GettingStarted";
 import WorkRow from "@/components/home/WorkRow";
 import OrderDetailSheet from "@/components/orders/OrderDetailSheet";
 import { findOrderFee } from "@/components/shared/netEarnings";
@@ -209,6 +210,8 @@ export default function Welcome() {
         </h1>
         <p className="mt-1 text-sm text-stone-500">{summary}</p>
       </header>
+
+      <GettingStarted />
 
       <TodayStrip
         nextDue={list.nextDue}

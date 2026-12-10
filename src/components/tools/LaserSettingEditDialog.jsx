@@ -22,26 +22,10 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Copy } from "lucide-react";
+import { laserBrands, laserTypeFor } from "@/lib/machineCatalog";
 
-const machines = [
-  { brand: "atomstack", label: "Atomstack", models: ["A5 M50", "A10 Pro", "A20 Pro", "X7 Pro", "S10 Pro", "P7 M40", "Other"] },
-  { brand: "boss", label: "Boss Laser", models: ["LS-1416", "LS-1630", "HP-1610", "HP-2440", "LS-2436", "Other"] },
-  { brand: "creality", label: "Creality", models: ["Falcon", "Falcon 2", "CV-30", "Other"] },
-  { brand: "epilog", label: "Epilog", models: ["Zing 16", "Zing 24", "Fusion Pro", "Fusion Edge", "Other"] },
-  { brand: "fsl", label: "Full Spectrum Laser", models: ["Muse", "H-Series", "Pro Series", "Other"] },
-  { brand: "generic", label: "Generic/K40", models: ["K40", "Generic CO2", "Generic Diode", "Other"] },
-  { brand: "glowforge", label: "Glowforge", models: ["Basic", "Plus", "Pro", "Aura", "Other"] },
-  { brand: "laserpecker", label: "LaserPecker", models: ["LP3", "LP4", "L1 Pro", "L2", "Other"] },
-  { brand: "longer", label: "Longer", models: ["Ray5", "Laser B1", "Other"] },
-  { brand: "monport", label: "Monport", models: ["40W", "50W", "60W", "80W", "100W", "Other"] },
-  { brand: "omtech", label: "OMTech", models: ["40W", "50W", "60W", "80W", "100W", "130W", "Other"] },
-  { brand: "ortur", label: "Ortur", models: ["LM2", "LM3", "Laser Master 3", "H10", "Other"] },
-  { brand: "thunder", label: "Thunder Laser", models: ["Nova 24", "Nova 35", "Nova 51", "Odin", "Other"] },
-  { brand: "trotec", label: "Trotec", models: ["Speedy 100", "Speedy 300", "Speedy 400", "SP500", "Other"] },
-  { brand: "wecreat", label: "WeCreat", models: ["Vision", "Other"] },
-  { brand: "xtool", label: "xTool", models: ["D1", "D1 Pro", "M1", "P2", "P3", "S1", "F1", "F1 Ultra", "Other"] },
-  { brand: "other", label: "Other", models: ["Custom"] },
-];
+// The shared catalog, so a new machine appears here without a second list to edit.
+const machines = laserBrands();
 
 const materialCategories = [
   "Wood", "Plywood", "MDF", "Acrylic", "Leather", "Paper", "Cardboard", 
@@ -73,9 +57,11 @@ export default function LaserSettingEditDialog({ setting, open, onOpenChange }) 
   useEffect(() => {
     if (setting) {
       setFormData({
-        brand: setting.brand || "",
+        // Older rows stored the brand as "xTool" or "Generic". The catalog keys on
+        // the lowercase id, so normalise on load or the model list comes up empty.
+        brand: String(setting.brand || "").toLowerCase(),
         model: setting.model || "",
-        laser_type: setting.laser_type || "",
+        laser_type: String(setting.laser_type || "").toLowerCase(),
         material_category: setting.material_category || "",
         material_name: setting.material_name || "",
         thickness_mm: setting.thickness_mm || "",
@@ -126,7 +112,7 @@ export default function LaserSettingEditDialog({ setting, open, onOpenChange }) 
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const selectedMachine = machines.find(m => m.brand === formData.brand);
+  const selectedMachine = machines.find(m => m.brand === String(formData.brand || "").toLowerCase());
   const availableModels = selectedMachine?.models || [];
 
   return (
@@ -156,8 +142,14 @@ export default function LaserSettingEditDialog({ setting, open, onOpenChange }) 
               <Select
                 value={formData.brand}
                 onValueChange={(value) => {
-                  handleChange("brand", value);
-                  handleChange("model", "");
+                  // The machine determines its laser type, so it fills in from the
+                  // choice instead of being asked as a separate question.
+                  setFormData((prev) => ({
+                    ...prev,
+                    brand: value,
+                    model: "",
+                    laser_type: laserTypeFor(value, "") || "",
+                  }));
                 }}
                 required
               >
@@ -177,7 +169,13 @@ export default function LaserSettingEditDialog({ setting, open, onOpenChange }) 
               <Label>Model *</Label>
               <Select
                 value={formData.model}
-                onValueChange={(value) => handleChange("model", value)}
+                onValueChange={(value) => {
+                  setFormData((prev) => ({
+                    ...prev,
+                    model: value,
+                    laser_type: laserTypeFor(prev.brand, value),
+                  }));
+                }}
                 required
                 disabled={!formData.brand}
               >
@@ -212,6 +210,11 @@ export default function LaserSettingEditDialog({ setting, open, onOpenChange }) 
                   <SelectItem value="fiber">Fiber</SelectItem>
                 </SelectContent>
               </Select>
+              <p className="text-xs text-stone-500">
+                {formData.laser_type
+                  ? "Filled in from your machine. Change it only if you know this model differs."
+                  : "Choose a machine above and this fills in."}
+              </p>
             </div>
             <div className="space-y-2">
               <Label>Operation *</Label>

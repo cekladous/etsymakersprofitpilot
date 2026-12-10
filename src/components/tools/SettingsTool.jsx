@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { machineBrandOptions, modelsForBrand, machineTypeFor, isCutterBrand } from "@/lib/machineCatalog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -117,59 +118,10 @@ export default function SettingsTool() {
     depreciation_years: 5,
   });
 
-  const machineBrands = [
-    { value: "atomstack", label: "Atomstack" },
-    { value: "boss", label: "Boss Laser" },
-    { value: "brother", label: "Brother" },
-    { value: "cricut", label: "Cricut" },
-    { value: "creality", label: "Creality" },
-    { value: "epilog", label: "Epilog" },
-    { value: "fsl", label: "Full Spectrum Laser" },
-    { value: "generic", label: "Generic/K40" },
-    { value: "glowforge", label: "Glowforge" },
-    { value: "graphtec", label: "Graphtec" },
-    { value: "laserpecker", label: "LaserPecker" },
-    { value: "longer", label: "Longer" },
-    { value: "monport", label: "Monport" },
-    { value: "omtech", label: "OMTech" },
-    { value: "ortur", label: "Ortur" },
-    { value: "roland", label: "Roland" },
-    { value: "silhouette", label: "Silhouette" },
-    { value: "sizzix", label: "Sizzix" },
-    { value: "thunder", label: "Thunder Laser" },
-    { value: "trotec", label: "Trotec" },
-    { value: "uscutter", label: "USCutter" },
-    { value: "wecreat", label: "WeCreat" },
-    { value: "xtool", label: "xTool" },
-    { value: "other", label: "Other" },
-  ];
+  const machineBrands = machineBrandOptions();
 
-  const machineModels = {
-    atomstack: ["A5 M50", "A10 Pro", "A20 Pro", "X7 Pro", "S10 Pro", "P7 M40", "Other"],
-    boss: ["LS-1416", "LS-1630", "HP-1610", "HP-2440", "LS-2436", "Other"],
-    creality: ["Falcon", "Falcon 2", "CV-30", "Other"],
-    epilog: ["Zing 16", "Zing 24", "Fusion Pro", "Fusion Edge", "Other"],
-    fsl: ["Muse", "H-Series", "Pro Series", "Other"],
-    generic: ["K40", "Generic CO2", "Generic Diode", "Other"],
-    glowforge: ["Basic", "Plus", "Pro", "Aura", "Other"],
-    laserpecker: ["LP3", "LP4", "L1 Pro", "L2", "Other"],
-    longer: ["Ray5", "Laser B1", "Other"],
-    monport: ["40W", "50W", "60W", "80W", "100W", "Other"],
-    omtech: ["40W", "50W", "60W", "80W", "100W", "130W", "Other"],
-    ortur: ["LM2", "LM3", "Laser Master 3", "H10", "Other"],
-    thunder: ["Nova 24", "Nova 35", "Nova 51", "Odin", "Other"],
-    trotec: ["Speedy 100", "Speedy 300", "Speedy 400", "SP500", "Other"],
-    wecreat: ["Vision", "Other"],
-    xtool: ["D1", "D1 Pro", "M1", "P2", "P3", "S1", "F1", "F1 Ultra", "Other"],
-    brother: ["ScanNCut SDX85", "ScanNCut SDX125", "ScanNCut DX", "Other"],
-    cricut: ["Maker", "Maker 3", "Explore 3", "Explore Air 2", "Venture", "Joy", "Joy Xtra", "Other"],
-    graphtec: ["CE6000", "CE7000", "FC9000", "Other"],
-    roland: ["GR-540", "GX-24", "BN2-20", "BN2-20A", "Other"],
-    silhouette: ["Cameo 4", "Cameo 5", "Cameo Plus", "Cameo Pro", "Portrait 3", "Portrait 4", "Other"],
-    sizzix: ["Big Shot", "Vagabond 2", "Other"],
-    uscutter: ["MH Series", "SC2", "LM2", "Titan 3", "Other"],
-    other: ["Custom"],
-  };
+
+
 
   const defaultWattage = {
     cricut: { "Maker": 120, "Maker 3": 120, "Explore 3": 65, "Explore Air 2": 65, "Venture": 200, "Joy": 35, "Joy Xtra": 50 },
@@ -181,7 +133,7 @@ export default function SettingsTool() {
     roland: { "GR-540": 200, "GX-24": 100, "BN2-20": 100, "BN2-20A": 100 },
   };
 
-  const isVinylCutterBrand = (brand) => ["cricut", "silhouette", "brother", "sizzix", "uscutter", "graphtec", "roland"].includes(brand);
+  const isVinylCutterBrand = (brand) => isCutterBrand(brand);
 
   const [newRule, setNewRule] = useState({ keyword: "", category: "other" });
   const [learningRules, setLearningRules] = useState(false);
@@ -1694,7 +1646,8 @@ export default function SettingsTool() {
                     ...machineData,
                     brand: v,
                     model: "",
-                    type: isVinylCutterBrand(v) ? "vinyl_cutter" : machineData.type,
+                    // The brand sets what kind of machine this is; the model refines it.
+                    type: machineTypeFor(v, "") || machineData.type,
                   })}
                 >
                   <SelectTrigger>
@@ -1718,6 +1671,7 @@ export default function SettingsTool() {
                     setMachineData({
                       ...machineData,
                       model: v,
+                      type: machineTypeFor(machineData.brand, v) || machineData.type,
                       name: `${machineBrands.find(b => b.value === machineData.brand)?.label || ""} ${v}`.trim(),
                       ...(dw !== undefined && (!machineData.wattage || machineData.wattage === "0") ? { wattage: dw.toString() } : {}),
                     });
@@ -1728,7 +1682,7 @@ export default function SettingsTool() {
                     <SelectValue placeholder="Select model..." />
                   </SelectTrigger>
                   <SelectContent>
-                    {machineData.brand && machineModels[machineData.brand]?.map((model) => (
+                    {machineData.brand && modelsForBrand(machineData.brand).map((model) => (
                       <SelectItem key={model} value={model}>
                         {model}
                       </SelectItem>

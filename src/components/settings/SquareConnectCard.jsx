@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Square, CheckCircle2, Link2, Loader2, ShieldCheck, RefreshCw, AlertTriangle, Webhook } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
+import IntegrationGuide from "@/components/settings/IntegrationGuide";
 import { format } from "date-fns";
 
 // Square does not return granted scopes on the token exchange, so a connection's
@@ -267,20 +268,35 @@ export default function SquareConnectCard() {
           </>
         ) : (
           <>
-            <p className="text-sm text-stone-600">
-              Connect <strong>your own</strong> Square account so invoices you push go to your Square, and payments
-              sync back here automatically. Each seller links their own account — your data never touches anyone
-              else's.
-            </p>
-            <div className="bg-stone-50 rounded-lg p-3 space-y-2 text-xs text-stone-600">
-              <p className="font-semibold text-stone-700">How it works:</p>
-              <ol className="list-decimal list-inside space-y-1">
-                <li>Click <strong>Connect Square</strong> below.</li>
-                <li>Square asks you to approve Profit Pilot for your account.</li>
-                <li>You're returned here — your account is linked.</li>
-                <li>Payments sync hourly; Square sales already in Etsy are linked, not double counted.</li>
-              </ol>
-            </div>
+            <IntegrationGuide
+              summary="Connecting your own Square account lets Profit Pilot send invoices you create here to Square, and read the payments Square collects so they reconcile against your orders."
+              gives={[
+                'Invoices you build in Profit Pilot can be pushed to Square and paid online.',
+                'Card payments sync back every hour and are matched to the right order.',
+                'A Square payment that already sits on an Etsy order is linked, never counted twice.',
+              ]}
+              steps={[
+                <>Click <strong>Connect Square</strong> below.</>,
+                <>Sign in to Square with the account that owns the business.</>,
+                <>If you have more than one location, pick the one you sell from. Payments are read per location.</>,
+                <>Square lists what Profit Pilot is asking for: payments, invoices, customers, items and inventory. It cannot move money out of your account.</>,
+                <>Click <strong>Allow</strong>, and you return here with a green Connected badge.</>,
+              ]}
+              trouble={
+                <>
+                  <p>
+                    <strong>A &ldquo;Reconnect Square&rdquo; button appeared.</strong> Square is refusing one of the
+                    permissions, usually invoices. Press it and approve everything on Square&rsquo;s list, including any
+                    that are already ticked.
+                  </p>
+                  <p>
+                    <strong>Payments are missing.</strong> Check that the location you approved is the one the payments
+                    were taken on. You can change it in Square under Account &amp; Settings, Business, Locations.
+                  </p>
+                </>
+              }
+              note="Each seller links their own Square account. Your data never touches anyone else's."
+            />
             <Button
               className="w-full bg-emerald-600 hover:bg-emerald-700"
               onClick={() => startOAuth(false)}

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { ShoppingBag, CheckCircle2, Link2, Loader2, ShieldCheck, RefreshCw, Unlink } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import EtsyTrademarkNotice from "@/components/EtsyTrademarkNotice";
+import IntegrationGuide from "@/components/settings/IntegrationGuide";
 
 export default function EtsyConnectCard() {
   const { user } = useAuth();
@@ -171,21 +172,38 @@ export default function EtsyConnectCard() {
           </>
         ) : (
           <>
-            <p className="text-sm text-stone-600">
-              Connect <strong>your own</strong> Etsy shop once and Profit Pilot pulls new orders
-              automatically every hour — no more monthly CSV uploads. Etsy Ads, the Etsy Plus
-              subscription, listing and renewal fees and fee credits are read straight from your
-              Etsy payment ledger, so monthly statements are optional.
-            </p>
-            <div className="bg-stone-50 rounded-lg p-3 space-y-2 text-xs text-stone-600">
-              <p className="font-semibold text-stone-700">How it works:</p>
-              <ol className="list-decimal list-inside space-y-1">
-                <li>Click <strong>Connect Etsy</strong> below.</li>
-                <li>Etsy asks you to approve Profit Pilot for your shop.</li>
-                <li>You're returned here — your shop is linked.</li>
-                <li>New orders import hourly; use <strong>Sync now</strong> for an immediate pull.</li>
-              </ol>
-            </div>
+            <IntegrationGuide
+              summary="Connecting your own Etsy shop lets Profit Pilot read your orders and your Etsy payment records by itself, so you stop uploading monthly CSV files."
+              gives={[
+                'New orders arrive on their own every hour, with buyer names filled in.',
+                'Etsy Ads, the Etsy Plus subscription, listing and renewal fees and fee credits are read from your Etsy payment record.',
+                'Monthly statements become optional, and are only needed for months before you connected.',
+              ]}
+              steps={[
+                <>Click <strong>Connect Etsy</strong> below.</>,
+                <>Etsy opens its own sign-in page. Sign in with the account that owns the shop. A buyer-only account cannot approve this.</>,
+                <>Etsy shows a page listing what Profit Pilot is asking for: your shop name, your orders, and read access to your shop finances. It cannot change your listings, prices, messages or refunds, and nothing is charged.</>,
+                <>Click <strong>Allow access</strong> on that Etsy page.</>,
+                <>You come back here with a green Connected badge. Orders import within the hour, or press <strong>Sync now</strong> to pull them immediately.</>,
+              ]}
+              trouble={
+                <>
+                  <p>
+                    <strong>&ldquo;Application is not recognised&rdquo;</strong> on Etsy&rsquo;s page. This happens when the
+                    approval link is opened while signed in to a different Etsy account, or inside an app&rsquo;s
+                    built-in browser.
+                  </p>
+                  <ol className="list-decimal list-inside space-y-1">
+                    <li>Sign out of Etsy in this browser, then sign in to the account that owns the shop.</li>
+                    <li>Come back to this page and click Connect Etsy again, rather than reopening an old tab or a saved link.</li>
+                    <li>If you opened this from Instagram, Facebook or an email preview, paste the address into Chrome or Safari and try again.</li>
+                    <li>If you use two-factor sign-in on Etsy, finish that prompt first and then approve.</li>
+                  </ol>
+                  <p>If it still appears after all of that, send us the exact wording and the email address you were signed in with, and we will check the app&rsquo;s Etsy access.</p>
+                </>
+              }
+              note="You can disconnect whenever you like. Hourly imports stop and everything already imported stays."
+            />
             <Button
               className="w-full bg-orange-700 hover:bg-orange-800 text-white"
               onClick={handleConnect}

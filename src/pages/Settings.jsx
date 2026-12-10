@@ -11,7 +11,11 @@ import SubscriptionStatus from "@/components/subscriptions/SubscriptionStatus";
 import PricingPlans from "@/components/subscriptions/PricingPlans";
 
 export default function Settings() {
-  const [activeTab, setActiveTab] = useState("business");
+  // Deep links from the getting-started panel land on the tab they name.
+  const requestedTab = new URLSearchParams(window.location.search).get("tab");
+  const [activeTab, setActiveTab] = useState(
+    ["business", "integrations", "subscription"].includes(requestedTab) ? requestedTab : "business"
+  );
   const { subscription } = useFeatureAccess();
 
   const handleSelectPlan = (planId) => {

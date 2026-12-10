@@ -6,6 +6,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import IntegrationGuide from "@/components/settings/IntegrationGuide";
 import { Mail, Plus, RefreshCw, Trash2, CheckCircle2, XCircle, Link2, Link2Off, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 
 const CONNECTORS = [
@@ -169,6 +170,29 @@ export default function EmailReceiptSync() {
             </div>
           </div>
         </div>
+
+        <IntegrationGuide
+          className="mb-4"
+          summary="Connecting an inbox lets Profit Pilot read purchase receipts from the suppliers you choose and turn them into material purchases and inventory, so you stop typing them in."
+          gives={[
+            'Receipts from your suppliers become purchases, with quantity and cost, by themselves.',
+            'Inventory cost updates as receipts arrive, so your material costs stay current.',
+            'A message is never imported twice, even if you re-run the sync, connect a second inbox, or forward the receipt.',
+          ]}
+          steps={[
+            <>Press <strong>Connect</strong> on the inbox you want to use. You can connect up to three Gmail inboxes plus Outlook.</>,
+            <>Sign in to that mailbox and approve <strong>read-only</strong> access to your mail. Profit Pilot cannot send, delete or change anything in it.</>,
+            <>Add each supplier&rsquo;s email address or domain under <strong>Allowed suppliers</strong> below. Only senders on that list can ever create a record.</>,
+            <>Press <strong>Sync now</strong>, or leave it to run on its own.</>,
+          ]}
+          trouble={
+            <>
+              <p><strong>Nothing came in.</strong> The sender is probably not on your allowed suppliers list, or the email is a shipping notice rather than a receipt.</p>
+              <p><strong>Worried about duplicates.</strong> Each message is remembered by its own identifier, so re-running the sync or connecting another inbox will not create the same expense twice.</p>
+            </>
+          }
+          note="Your mail is read only for receipts from the suppliers you list. Nothing else is stored."
+        />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {CONNECTORS.map((c) => {

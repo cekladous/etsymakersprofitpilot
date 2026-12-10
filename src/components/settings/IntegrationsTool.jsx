@@ -12,6 +12,7 @@ import { Link } from 'react-router-dom';
 import PlatformSalesImport from '@/components/imports/PlatformSalesImport';
 import SquareConnectCard from '@/components/settings/SquareConnectCard';
 import EtsyConnectCard from '@/components/settings/EtsyConnectCard';
+import IntegrationGuide from '@/components/settings/IntegrationGuide';
 
 export default function IntegrationsTool() {
   const { user } = useAuth();
@@ -117,17 +118,19 @@ export default function IntegrationsTool() {
             </Button>
 
             <div className="border-t border-stone-200 pt-4 space-y-3">
-              <div className="bg-stone-50 rounded-lg p-3 space-y-2 text-sm">
-                <p className="font-semibold text-stone-700">Import Square transactions:</p>
-                <ol className="list-decimal list-inside space-y-1 text-stone-600 text-xs">
-                  <li>In Square Dashboard → <strong>Reports → Transactions → Export</strong></li>
-                  <li>Save the CSV file to your computer</li>
-                  <li>Click "Import Square Transactions" below and upload the file</li>
-                </ol>
-                <p className="text-xs text-emerald-700 bg-emerald-50 rounded px-2 py-1 mt-2">
-                  ✓ Sales already in your Etsy orders are automatically skipped
-                </p>
-              </div>
+              <IntegrationGuide
+                summary="Import Square's own transaction export for sales that never went through Etsy, such as in-person markets or invoice payments."
+                gives={[
+                  'In-person and invoice sales appear in your revenue.',
+                  'Square fees are recorded against each sale.',
+                  'Sales already in your Etsy orders are skipped, so nothing is counted twice.',
+                ]}
+                steps={[
+                  <>In Square Dashboard, go to <strong>Reports</strong>, then <strong>Transactions</strong>, then <strong>Export</strong>.</>,
+                  <>Save the CSV file to your computer.</>,
+                  <>Click <strong>Import Square Transactions</strong> below and upload the file.</>,
+                ]}
+              />
               <Button
                 className="w-full bg-emerald-600 hover:bg-emerald-700"
                 onClick={() => setImportPlatform('square')}
@@ -154,17 +157,21 @@ export default function IntegrationsTool() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-stone-600">
-              Import your Shopify orders via CSV export. Each order becomes a custom sale record for profit tracking.
-            </p>
-            <div className="bg-stone-50 rounded-lg p-3 space-y-2 text-sm">
-              <p className="font-semibold text-stone-700">How to import:</p>
-              <ol className="list-decimal list-inside space-y-1 text-stone-600 text-xs">
-                <li>In Shopify admin → <strong>Orders → Export → Download CSV</strong></li>
-                <li>Save the CSV file to your computer</li>
-                <li>Click "Import Shopify Sales" below and upload the file</li>
-              </ol>
-            </div>
+            <IntegrationGuide
+              summary="Import your Shopify orders from a CSV export. Each order becomes a sale record, so Shopify revenue sits beside your Etsy figures in the same profit totals."
+              gives={[
+                'Shopify orders count toward revenue and profit alongside Etsy.',
+                'Order values, shipping and discounts come from the file you upload.',
+                'Useful for any month where you sell on more than one channel.',
+              ]}
+              steps={[
+                <>In Shopify admin, go to <strong>Orders</strong>, then <strong>Export</strong>, then <strong>Download CSV</strong>.</>,
+                <>Save the file to your computer.</>,
+                <>Click <strong>Import Shopify Sales</strong> below and upload that file.</>,
+                <>Check the preview, then confirm the import.</>,
+              ]}
+              note="Importing the same file twice will not double your revenue; matching orders are skipped."
+            />
             <Button
               className="w-full bg-emerald-600 hover:bg-emerald-700"
               onClick={() => setImportPlatform('shopify')}
@@ -190,17 +197,21 @@ export default function IntegrationsTool() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-stone-600">
-              Import your Squarespace orders via CSV export. Each order becomes a custom sale record for profit tracking.
-            </p>
-            <div className="bg-stone-50 rounded-lg p-3 space-y-2 text-sm">
-              <p className="font-semibold text-stone-700">How to import:</p>
-              <ol className="list-decimal list-inside space-y-1 text-stone-600 text-xs">
-                <li>In Squarespace → <strong>Analytics → Orders → Export CSV</strong></li>
-                <li>Save the CSV file to your computer</li>
-                <li>Click "Import Squarespace Sales" below and upload the file</li>
-              </ol>
-            </div>
+            <IntegrationGuide
+              summary="Import your Squarespace orders from a CSV export. Each order becomes a sale record, so Squarespace revenue sits beside your Etsy figures in the same profit totals."
+              gives={[
+                'Squarespace orders count toward revenue and profit alongside Etsy.',
+                'Order values, shipping and discounts come from the file you upload.',
+                'Useful for any month where you sell on more than one channel.',
+              ]}
+              steps={[
+                <>In Squarespace, go to <strong>Analytics</strong>, then <strong>Orders</strong>, then <strong>Export CSV</strong>.</>,
+                <>Save the file to your computer.</>,
+                <>Click <strong>Import Squarespace Sales</strong> below and upload that file.</>,
+                <>Check the preview, then confirm the import.</>,
+              ]}
+              note="Importing the same file twice will not double your revenue; matching orders are skipped."
+            />
             <Button
               className="w-full bg-emerald-600 hover:bg-emerald-700"
               onClick={() => setImportPlatform('squarespace')}
