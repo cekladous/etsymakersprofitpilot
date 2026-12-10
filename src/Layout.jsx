@@ -77,10 +77,10 @@ export default function Layout({ children, currentPageName }) {
       <div className="min-h-screen bg-[hsl(var(--theme-background-background-1))] dark:bg-[hsl(var(--theme-foreground-background-1))]">
         <style>{`
           :root {
-            --color-primary: #1a1a1a;
-            --color-accent: #059669;
-            --color-accent-light: #d1fae5;
-            --color-warm: #fef3c7;
+            --color-primary: #2d2d2d;
+            --color-accent: #c4a962;
+            --color-accent-light: #f0e7ce;
+            --color-warm: #faf9f7;
             --color-danger: #dc2626;
           }
         `}</style>

@@ -4,12 +4,51 @@ module.exports = {
     content: ["./index.html", "./src/**/*.{ts,tsx,js,jsx}"],
   theme: {
   	extend: {
+  		fontFamily: {
+  			heading: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+  			body: ['Inter', 'system-ui', 'sans-serif'],
+  			display: ['"Cormorant Garamond"', 'Georgia', 'serif']
+  		},
   		borderRadius: {
   			lg: 'var(--radius)',
   			md: 'calc(var(--radius) - 2px)',
   			sm: 'calc(var(--radius) - 4px)'
   		},
   		colors: {
+  			/* craftedbydesign.co palette. Light values here; dark mode remaps the
+  			   same scale to charcoal surfaces in src/index.css. */
+  			stone: {
+  				50: '#FAF9F7',
+  				100: '#F4F2EF',
+  				200: '#E8E6E3',
+  				300: '#D9D5CF',
+  				400: '#9A948C',
+  				500: '#6B6B6B',
+  				600: '#5A5A5A',
+  				700: '#4A4A4A',
+  				800: '#3A3A3A',
+  				900: '#2D2D2D',
+  				950: '#232323'
+  			},
+  			/* The accent ramp is gold: solid actions, badges and highlights. */
+  			emerald: {
+  				50: '#FBF7EC',
+  				100: '#F0E7CE',
+  				200: '#E3D3A8',
+  				300: '#D5BF82',
+  				400: '#C9B172',
+  				500: '#C4A962',
+  				600: '#C4A962',
+  				700: '#B99C52',
+  				800: '#8A6B28',
+  				900: '#6E5518',
+  				950: '#2E2409'
+  			},
+  			gold: {
+  				DEFAULT: '#C4A962',
+  				deep: '#7E6320',
+  				tint: '#F0E7CE'
+  			},
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {

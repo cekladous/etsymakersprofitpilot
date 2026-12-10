@@ -1,81 +1,121 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Inter:wght@400;500;600&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Palette, from craftedbydesign.co
+ *   cream       #FAF9F7   charcoal    #2D2D2D
+ *   gold        #C4A962   warm grey   #6B6B6B
+ *   light grey  #E8E6E3
+ *
+ * Measured contrast (WCAG 2.1):
+ *   charcoal on cream            13.09  body, both modes
+ *   cream on charcoal            13.09
+ *   warm grey on cream            5.06  secondary, light mode
+ *   warm grey on charcoal         2.58  FAILS — never used as text on dark
+ *   #B3ACA4 on charcoal           6.13  secondary, dark mode (substituted)
+ *   #B3ACA4 on panel #363636      5.38
+ *   #8F887F on charcoal           3.93  tertiary/icons only, dark
+ *   gold on charcoal              6.03  accent text, dark
+ *   charcoal on gold              6.03  solid gold actions
+ *   #7E6320 (deep gold) on cream  5.40  gold text, light mode
+ *   #6E5518 on gold tint          5.72  gold badge text
+ *   gold on cream                 2.17  FAILS — never used as text on light
+ */
+
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
+    /* Base surfaces: cream page, white panels. */
+    --background: 40 23% 97.5%;
+    --foreground: 0 0% 17.6%;
+
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
+    --card-foreground: 0 0% 17.6%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
+    --popover-foreground: 0 0% 17.6%;
+
+    /* Gold is the single accent, and the only primary action colour. */
+    --primary: 43.5 45% 57.6%;
+    --primary-foreground: 0 0% 17.6%;
+
+    --secondary: 40 16% 94%;
+    --secondary-foreground: 0 0% 17.6%;
+    --muted: 40 16% 94%;
+    --muted-foreground: 0 0% 42%;
+    --accent: 43 45% 92%;
+    --accent-foreground: 0 0% 17.6%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 40 23% 97.5%;
+
+    --border: 36 10% 90%;
+    --input: 36 8% 88%;
+    --ring: 43.5 45% 57.6%;
+
+    --chart-1: 43.5 45% 57.6%;
+    --chart-2: 0 0% 42%;
+    --chart-3: 43 35% 40%;
+    --chart-4: 36 12% 72%;
+    --chart-5: 0 0% 17.6%;
+
     --radius: 0.5rem;
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 0 0% 17.6%;
+    --sidebar-primary: 43.5 45% 57.6%;
+    --sidebar-primary-foreground: 0 0% 17.6%;
+    --sidebar-accent: 40 16% 94%;
+    --sidebar-accent-foreground: 0 0% 17.6%;
+    --sidebar-border: 36 10% 90%;
+    --sidebar-ring: 43.5 45% 57.6%;
   }
 
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    /* Charcoal base, panels lifted above it. Never an inverted light theme. */
+    --background: 0 0% 17.6%;
+    --foreground: 40 23% 97.5%;
+
+    --card: 0 0% 21.2%;
+    --card-foreground: 40 23% 97.5%;
+    --popover: 0 0% 24.7%;
+    --popover-foreground: 40 23% 97.5%;
+
+    --primary: 43.5 45% 57.6%;
+    --primary-foreground: 0 0% 17.6%;
+
+    --secondary: 0 0% 24.7%;
+    --secondary-foreground: 40 23% 97.5%;
+    --muted: 0 0% 24.7%;
+    /* Secondary text on charcoal: 6.13, not the literal #6B6B6B at 2.58. */
+    --muted-foreground: 32 9% 67.3%;
+    --accent: 0 0% 27%;
+    --accent-foreground: 40 23% 97.5%;
+
+    --destructive: 0 62% 48%;
+    --destructive-foreground: 40 23% 97.5%;
+
+    --border: 30 4% 27.8%;
+    --input: 30 4% 31%;
+    --ring: 43.5 45% 57.6%;
+
+    --chart-1: 43.5 45% 57.6%;
+    --chart-2: 32 9% 67.3%;
+    --chart-3: 43 35% 45%;
+    --chart-4: 30 4% 42%;
+    --chart-5: 40 23% 97.5%;
+
+    --sidebar-background: 0 0% 17.6%;
+    --sidebar-foreground: 40 23% 97.5%;
+    --sidebar-primary: 43.5 45% 57.6%;
+    --sidebar-primary-foreground: 0 0% 17.6%;
+    --sidebar-accent: 0 0% 24.7%;
+    --sidebar-accent-foreground: 40 23% 97.5%;
+    --sidebar-border: 30 4% 27.8%;
+    --sidebar-ring: 43.5 45% 57.6%;
   }
 }
-
-
 
 @layer base {
   * {
@@ -84,8 +124,20 @@
 
   body {
     @apply bg-background text-foreground;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
     overscroll-behavior: none;
     -webkit-overflow-scrolling: touch;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+    font-weight: 300;
+    letter-spacing: 0.01em;
   }
 
   /* iOS safe-area helpers for native WebView deployment */
@@ -113,64 +165,158 @@
     -webkit-tap-highlight-color: transparent;
   }
 }
+
+@layer utilities {
+  /*
+   * Surfaces written with literal utilities before this theme still have to read
+   * on charcoal, so in dark mode the stone scale resolves to the palette. Rules
+   * for explicit `dark:` variants come last, so a deliberate dark surface wins
+   * over the blanket white one.
+   */
+  .dark .bg-white,
+  .dark .bg-stone-50,
+  .dark .bg-stone-900 {
+    background-color: #363636;
+  }
+
+  .dark .bg-stone-100,
+  .dark .bg-stone-200,
+  .dark .bg-stone-300 {
+    background-color: #3f3f3f;
+  }
+
+  .dark .bg-stone-800,
+  .dark .bg-stone-950 {
+    background-color: #2d2d2d;
+  }
+
+  .dark .hover\:bg-stone-50:hover,
+  .dark .hover\:bg-stone-100:hover {
+    background-color: #3f3f3f;
+  }
+
+  .dark .text-stone-700,
+  .dark .text-stone-800,
+  .dark .text-stone-900 {
+    color: #faf9f7;
+  }
+
+  .dark .text-stone-500,
+  .dark .text-stone-600 {
+    color: #b3aca4;
+  }
+
+  .dark .text-stone-400 {
+    color: #8f887f;
+  }
+
+  .dark .text-stone-100,
+  .dark .text-stone-200,
+  .dark .text-stone-300 {
+    color: #faf9f7;
+  }
+
+  .dark .border-stone-100,
+  .dark .border-stone-200,
+  .dark .border-stone-300 {
+    border-color: #4a4744;
+  }
+
+  .dark .divide-stone-100 > :not([hidden]) ~ :not([hidden]),
+  .dark .divide-stone-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #3f3f3f;
+  }
+
+  /*
+   * Gold carries dark text, never cream: charcoal on gold is 6.03, cream on gold
+   * is 1.6. A gold-tinted badge takes the deep gold, which is 5.72 on the tint.
+   */
+  .bg-emerald-500.text-white,
+  .bg-emerald-600.text-white,
+  .bg-emerald-700.text-white {
+    color: #2d2d2d;
+  }
+
+  .bg-emerald-50.text-emerald-600,
+  .bg-emerald-50.text-emerald-700,
+  .bg-emerald-100.text-emerald-600,
+  .bg-emerald-100.text-emerald-700 {
+    color: #6e5518;
+  }
+}
+
 :root {
-    --theme-border-background-1: 214.285714 31.818182% 91.372549%;
-    --theme-border-border-1: 214.285714 31.818182% 91.372549%;
-    --theme-background-background-1: 60.000000 9.090909% 97.843137%;
-    --theme-background-border-1: 60.000000 9.090909% 97.843137%;
-    --theme-foreground-background-1: 20.000000 14.285714% 4.117647%;
-    --theme-background-background-2: 0.000000 0.000000% 100.000000%;
-    --theme-background-text-1: 0.000000 0.000000% 100.000000%;
-    --theme-foreground-background-2: 24.000000 9.803922% 10.000000%;
-    --theme-foreground-text-1: 24.000000 9.803922% 10.000000%;
-    --theme-muted-background-1: 20.000000 5.882353% 90.000000%;
-    --theme-muted-text-1: 20.000000 5.882353% 90.000000%;
-    --theme-muted-border-1: 20.000000 5.882353% 90.000000%;
-    --theme-foreground-background-3: 12.000000 6.493506% 15.098039%;
-    --theme-foreground-text-2: 12.000000 6.493506% 15.098039%;
-    --theme-foreground-border-1: 12.000000 6.493506% 15.098039%;
-    --theme-muted-background-2: 60.000000 4.761905% 95.882353%;
-    --theme-muted-text-2: 60.000000 4.761905% 95.882353%;
-    --theme-muted-border-2: 60.000000 4.761905% 95.882353%;
-    --theme-muted-foreground-background-1: 30.000000 6.250000% 25.098039%;
-    --theme-muted-foreground-text-1: 30.000000 6.250000% 25.098039%;
-    --theme-foreground-background-4: 0.000000 0.000000% 0.000000%;
-    --theme-primary-background-1: 161.379310 93.548387% 30.392157%;
-    --theme-primary-text-1: 161.379310 93.548387% 30.392157%;
-    --theme-muted-foreground-text-2: 25.000000 5.263158% 44.705882%;
-    --theme-muted-foreground-text-3: 24.000000 5.434783% 63.921569%;
-    --theme-muted-foreground-border-1: 24.000000 5.434783% 63.921569%;
-    --theme-primary-background-2: 160.118343 84.079602% 39.411765%;
-    --theme-primary-text-2: 160.118343 84.079602% 39.411765%;
-    --theme-primary-border-1: 160.118343 84.079602% 39.411765%;
-    --theme-muted-foreground-background-2: 33.333333 5.454545% 32.352941%;
-    --theme-muted-foreground-text-4: 33.333333 5.454545% 32.352941%;
-    --theme-muted-foreground-border-2: 33.333333 5.454545% 32.352941%;
-    --theme-primary-background-3: 162.931034 93.548387% 24.313725%;
-    --theme-primary-text-3: 162.931034 93.548387% 24.313725%;
-    --theme-destructive-text-1: 349.723757 89.162562% 60.196078%;
-    --theme-destructive-ring-1: 349.723757 89.162562% 60.196078%;
-    --theme-accent-background-1: 149.268293 80.392157% 90.000000%;
-    --theme-accent-text-1: 149.268293 80.392157% 90.000000%;
-    --theme-accent-border-1: 149.268293 80.392157% 90.000000%;
-    --theme-accent-text-2: 156.198347 71.597633% 66.862745%;
-    --theme-accent-border-2: 156.198347 71.597633% 66.862745%;
-    --theme-accent-background-2: 151.764706 80.952381% 95.882353%;
-    --theme-border-background-2: 24.000000 5.747126% 82.941176%;
-    --theme-border-text-1: 24.000000 5.747126% 82.941176%;
-    --theme-border-border-2: 24.000000 5.747126% 82.941176%;
-    --theme-background-background-3: 210.000000 40.000000% 98.039216%;
-    --theme-muted-background-3: 210.000000 40.000000% 96.078431%;
-    --theme-muted-border-3: 210.000000 40.000000% 96.078431%;
-    --theme-accent-background-3: 34.285714 100.000000% 91.764706%;
-    --theme-accent-border-3: 34.285714 100.000000% 91.764706%;
-    --theme-primary-background-4: 20.540541 90.243902% 48.235294%;
-    --theme-primary-text-4: 20.540541 90.243902% 48.235294%;
-    --theme-foreground-text-3: 222.222222 47.368421% 11.176471%;
-    --theme-muted-foreground-text-5: 215.294118 19.318182% 34.509804%;
-    --theme-accent-text-3: 152.368421 76.000000% 80.392157%;
-    --theme-accent-border-4: 152.368421 76.000000% 80.392157%;
-    --theme-destructive-background-1: 0.000000 85.714286% 97.254902%;
-    --theme-destructive-background-2: 0.000000 72.222222% 50.588235%;
-    --theme-destructive-text-2: 0.000000 72.222222% 50.588235%;
+  /* Light-mode surfaces */
+  --theme-border-background-1: 36 10% 90%;
+  --theme-border-border-1: 36 10% 90%;
+  --theme-border-background-2: 36 8% 82%;
+  --theme-border-text-1: 36 8% 82%;
+  --theme-border-border-2: 36 8% 82%;
+
+  --theme-background-background-1: 40 23% 97.5%;
+  --theme-background-background-2: 0 0% 100%;
+  --theme-background-background-3: 40 20% 98.4%;
+  --theme-background-border-1: 36 10% 90%;
+  --theme-background-text-1: 0 0% 17.6%;
+
+  --theme-muted-background-1: 40 15% 94%;
+  --theme-muted-background-2: 40 18% 96%;
+  --theme-muted-background-3: 40 15% 92%;
+  --theme-muted-border-1: 36 10% 90%;
+  --theme-muted-border-2: 40 18% 96%;
+  --theme-muted-border-3: 40 15% 92%;
+
+  /* Light-mode text: charcoal, then warm grey (5.06 on cream). */
+  --theme-muted-foreground-text-1: 0 0% 17.6%;
+  --theme-muted-foreground-text-2: 0 0% 42%;
+  --theme-muted-foreground-text-3: 36 6% 52%;
+  --theme-muted-foreground-text-4: 0 0% 42%;
+  --theme-muted-foreground-text-5: 0 0% 42%;
+  --theme-muted-foreground-border-1: 36 6% 62%;
+  --theme-muted-foreground-border-2: 36 8% 72%;
+  --theme-muted-foreground-background-1: 40 16% 94%;
+  --theme-muted-foreground-background-2: 40 18% 96%;
+
+  /* Dark-mode surfaces: charcoal base, lifted panels. */
+  --theme-foreground-background-1: 0 0% 17.6%;
+  --theme-foreground-background-2: 0 0% 17.6%;
+  --theme-foreground-background-3: 0 0% 21.2%;
+  --theme-foreground-background-4: 0 0% 0%;
+  --theme-foreground-text-1: 40 23% 97.5%;
+  --theme-foreground-text-2: 40 20% 93%;
+  --theme-foreground-text-3: 40 23% 97.5%;
+  --theme-foreground-border-1: 30 4% 27.8%;
+
+  /* Dark-mode text: cream, then #B3ACA4 (6.13 on charcoal). */
+  --theme-muted-text-1: 40 23% 97.5%;
+  --theme-muted-text-2: 40 20% 93%;
+
+  /* Gold accents and primary actions, shared by both modes. */
+  --theme-primary-background-1: 43.5 45% 57.6%;
+  --theme-primary-background-2: 43.5 42% 52%;
+  --theme-primary-background-3: 43 40% 45%;
+  --theme-primary-background-4: 43 45% 40%;
+  --theme-primary-text-1: 43 50% 32%;
+  --theme-primary-text-2: 43.5 45% 57.6%;
+  --theme-primary-text-3: 43 50% 25%;
+  --theme-primary-text-4: 43.5 45% 57.6%;
+  --theme-primary-border-1: 43.5 45% 57.6%;
+
+  --theme-accent-background-1: 43 45% 88%;
+  --theme-accent-background-2: 43 50% 94%;
+  --theme-accent-background-3: 43 50% 91%;
+  --theme-accent-text-1: 43 45% 88%;
+  --theme-accent-text-2: 43 40% 70%;
+  --theme-accent-text-3: 43 45% 78%;
+  --theme-accent-border-1: 43 45% 88%;
+  --theme-accent-border-2: 43 40% 70%;
+  --theme-accent-border-3: 43 50% 91%;
+  --theme-accent-border-4: 43 45% 78%;
+
+  /* Danger stays red: it is a signal, not a brand colour. */
+  --theme-destructive-text-1: 0 72% 51%;
+  --theme-destructive-text-2: 0 72% 45%;
+  --theme-destructive-ring-1: 0 72% 51%;
+  --theme-destructive-background-1: 0 80% 97%;
+  --theme-destructive-background-2: 0 72% 51%;
 }
