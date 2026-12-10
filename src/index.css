@@ -207,8 +207,10 @@
     color: #b3aca4;
   }
 
+  /* 3.45 on a charcoal card at #8f887f, which fails for body and for a 9px label.
+     Lifted to the same warm grey the rest of the dark secondary text uses (5.38). */
   .dark .text-stone-400 {
-    color: #8f887f;
+    color: #b3aca4;
   }
 
   .dark .text-stone-100,
@@ -238,10 +240,12 @@
     color: #2d2d2d;
   }
 
-  .bg-emerald-50.text-emerald-600,
-  .bg-emerald-50.text-emerald-700,
-  .bg-emerald-100.text-emerald-600,
-  .bg-emerald-100.text-emerald-700 {
+  /* Deep gold on a gold tint is a LIGHT-mode rule. Unscoped it also applied in dark
+     mode, putting #6e5518 on a dark panel. Dark takes the gold step instead. */
+  html:not(.dark) .bg-emerald-50.text-emerald-600,
+  html:not(.dark) .bg-emerald-50.text-emerald-700,
+  html:not(.dark) .bg-emerald-100.text-emerald-600,
+  html:not(.dark) .bg-emerald-100.text-emerald-700 {
     color: #6e5518;
   }
 
@@ -323,6 +327,157 @@
 
   html:not(.dark) .text-teal-600 {
     color: #0f766e;
+  }
+
+  /* ---------------------------------------------------------------------------
+   * DARK MODE: tinted panels and semantic status colours.
+   *
+   * The app is built on tinted panels (bg-amber-50, bg-emerald-50, bg-rose-50 ...)
+   * carrying a hue-coloured label. Dark mode remapped the neutral surfaces but
+   * never these, so a panel kept its near-white fill while the theme handed its
+   * text the cream foreground: "Orders Missing Jobs" was cream on cream at 1.01,
+   * and the tinted panels' labels sat at 2.16.
+   *
+   * Two rules fix the whole class of failure, not one label at a time:
+   *   1. every tinted panel gets a dark tint of its own hue, so the surface it
+   *      actually renders on is dark;
+   *   2. every semantic text step gets a light step of its hue, so a status colour
+   *      reads against charcoal instead of being tuned only for a white page.
+   *
+   * Every colour below clears 4.5:1 against all three dark surfaces (#2d2d2d page,
+   * #363636 card, #3f3f3f lifted panel), not just the card.
+   * ------------------------------------------------------------------------- */
+
+  /* 1. Tinted panels become dark tints of their own hue. */
+  .dark .bg-amber-50,
+  .dark .bg-yellow-50 { background-color: #33290f; }
+  .dark .bg-amber-100,
+  .dark .bg-amber-200,
+  .dark .bg-yellow-100,
+  .dark .bg-yellow-200 { background-color: #3f3314; }
+
+  .dark .bg-blue-50,
+  .dark .bg-sky-50,
+  .dark .bg-indigo-50 { background-color: #16233a; }
+  .dark .bg-blue-100,
+  .dark .bg-sky-100,
+  .dark .bg-indigo-100 { background-color: #1d2d4a; }
+
+  .dark .bg-rose-50,
+  .dark .bg-red-50,
+  .dark .bg-pink-50 { background-color: #3a1a22; }
+  .dark .bg-rose-100,
+  .dark .bg-red-100,
+  .dark .bg-pink-100 { background-color: #48212b; }
+
+  /* The app's emerald ramp is gold: these are the accent panels. */
+  .dark .bg-emerald-50 { background-color: #2f2a1c; }
+  .dark .bg-emerald-100,
+  .dark .bg-emerald-200 { background-color: #3a3423; }
+
+  .dark .bg-green-50 { background-color: #16301f; }
+  .dark .bg-green-100 { background-color: #1c3d28; }
+
+  .dark .bg-orange-50 { background-color: #38230f; }
+  .dark .bg-orange-100,
+  .dark .bg-orange-200 { background-color: #442c13; }
+
+  .dark .bg-violet-50,
+  .dark .bg-purple-50 { background-color: #2a1d3d; }
+  .dark .bg-violet-100,
+  .dark .bg-purple-100,
+  .dark .bg-fuchsia-100 { background-color: #34244b; }
+
+  .dark .bg-teal-50,
+  .dark .bg-cyan-50 { background-color: #10312e; }
+  .dark .bg-teal-100,
+  .dark .bg-cyan-100 { background-color: #143d39; }
+
+  .dark .bg-lime-100 { background-color: #2e3b14; }
+
+  .dark .bg-slate-50,
+  .dark .bg-slate-100,
+  .dark .bg-gray-100 { background-color: #2a2a2a; }
+  .dark .bg-slate-200 { background-color: #333333; }
+
+  /* 2. Semantic text takes the light step of its hue on charcoal. */
+  .dark .text-amber-500,
+  .dark .text-amber-600,
+  .dark .text-amber-700,
+  .dark .text-yellow-600,
+  .dark .text-yellow-700 { color: #fbbf24; }
+  .dark .text-amber-800,
+  .dark .text-amber-900,
+  .dark .text-yellow-800 { color: #fde68a; }
+
+  .dark .text-blue-500,
+  .dark .text-blue-600,
+  .dark .text-blue-700 { color: #93c5fd; }
+  .dark .text-blue-800,
+  .dark .text-blue-900 { color: #bfdbfe; }
+
+  .dark .text-rose-500,
+  .dark .text-rose-600,
+  .dark .text-rose-700 { color: #fda4af; }
+  .dark .text-rose-800,
+  .dark .text-rose-900 { color: #fecdd3; }
+
+  .dark .text-red-600,
+  .dark .text-red-700 { color: #fca5a5; }
+  .dark .text-red-800,
+  .dark .text-red-900 { color: #fecaca; }
+
+  /* Gold text on charcoal: 600/700 keep the brand gold, the heavier steps lift. */
+  .dark .text-emerald-500,
+  .dark .text-emerald-600,
+  .dark .text-emerald-700 { color: #c4a962; }
+  .dark .text-emerald-800,
+  .dark .text-emerald-900 { color: #e3d3a8; }
+
+  .dark .text-green-600,
+  .dark .text-green-700 { color: #4ade80; }
+  .dark .text-green-800 { color: #86efac; }
+
+  .dark .text-orange-600,
+  .dark .text-orange-700 { color: #fdba74; }
+  .dark .text-orange-800 { color: #fed7aa; }
+
+  .dark .text-sky-600,
+  .dark .text-sky-700 { color: #7dd3fc; }
+
+  .dark .text-teal-600,
+  .dark .text-teal-700 { color: #5eead4; }
+
+  .dark .text-violet-600,
+  .dark .text-violet-700 { color: #c4b5fd; }
+  .dark .text-violet-800 { color: #ddd6fe; }
+
+  .dark .text-indigo-600,
+  .dark .text-indigo-700 { color: #a5b4fc; }
+
+  .dark .text-purple-600 { color: #d8b4fe; }
+
+  .dark .text-pink-600,
+  .dark .text-pink-700 { color: #f9a8d4; }
+
+  .dark .text-cyan-600 { color: #67e8f9; }
+
+  .dark .text-lime-600,
+  .dark .text-lime-700 { color: #bef264; }
+
+  .dark .text-fuchsia-600 { color: #f0abfc; }
+
+  .dark .text-slate-500,
+  .dark .text-slate-600,
+  .dark .text-slate-700,
+  .dark .text-gray-600 { color: #cbd5e1; }
+  .dark .text-slate-800,
+  .dark .text-slate-900,
+  .dark .text-gray-800 { color: #e2e8f0; }
+
+  /* A gold fill carries charcoal in both modes; a cream child on gold is 1.6. */
+  .dark :is(.bg-emerald-500, .bg-emerald-600, .bg-emerald-700) .text-white {
+    color: #2d2d2d;
   }
 }
 
