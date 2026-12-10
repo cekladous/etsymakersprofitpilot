@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { requireUser } from "../../shared/authGate.ts";
 
 const GMAIL_ID = "6a90536b527c34d0e2918006";
 const OUTLOOK_ID = "6a9053754cf3bedc66182209";
@@ -54,8 +55,8 @@ function matchesSupplier(senderEmail, senderDom, allowList) {
 export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    const { user, response } = await requireUser(base44);
+    if (response) return response;
 
     const body = await req.json().catch(() => ({}));
     const provider = body.provider; // "gmail" | "outlook"

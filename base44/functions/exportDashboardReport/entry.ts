@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { requireUser } from "../../shared/authGate.ts";
 import { getEntitlements, reportRangeStart } from '../../shared/subscriptionGuard.ts';
 
 // ==================== SERVER-SIDE FINANCIAL COMPUTATION ====================
@@ -442,8 +443,8 @@ const toBase64 = (bytes) => {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    const { user, response } = await requireUser(base44);
+    if (response) return response;
 
     const payload = await req.json();
     // SECURITY: Only accept the date range and format from the client.

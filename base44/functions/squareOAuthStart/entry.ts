@@ -1,14 +1,16 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.40";
 import { secrets } from "base44:runtime";
 import { squareRedirectUri } from "../../shared/squareOauth.ts";
+import { requireUser } from "../../shared/authGate.ts";
 
 const SQUARE_API = "https://connect.squareup.com";
 
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    // A lapsed session is a 401 with a plain message, never a 500.
+    const { user, response } = await requireUser(base44);
+    if (response) return response;
 
     const clientId = secrets.get("SQUARE_OAUTH_CLIENT_ID");
     const clientSecret = secrets.get("SQUARE_OAUTH_CLIENT_SECRET");

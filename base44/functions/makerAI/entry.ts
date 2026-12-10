@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
+import { requireUser } from "../../shared/authGate.ts";
 import { getEntitlements } from "../../shared/subscriptionGuard.ts";
 
 // App-specific AI operations for the maker workflows. Every prompt and response
@@ -128,8 +129,8 @@ Return JSON with a "matches" array. Each match has expense_id, receipt_key, and 
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
-    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    const { user, response } = await requireUser(base44);
+    if (response) return response;
 
     const body = await req.json().catch(() => ({}));
     const action = body.action;

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
+import { requireUser } from "../../shared/authGate.ts";
 import { isVerifiedAdmin } from "../../shared/adminAuth.ts";
 import { getUserSquareConnection, SQUARE_API, SQUARE_VERSION } from "../../shared/squareOauth.ts";
 import { SQUARE_WEBHOOK_URL } from "../../shared/squareWebhookConfig.ts";
@@ -32,8 +33,8 @@ async function squareCall(token, path, options = {}) {
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
-    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    const { user, response } = await requireUser(base44);
+    if (response) return response;
 
     const isAdmin = await isVerifiedAdmin(base44, user);
     const conn = await getUserSquareConnection(base44, user.id);

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.44";
+import { requireUser } from "../../shared/authGate.ts";
 import { isVerifiedAdmin } from "../../shared/adminAuth.ts";
 import { getKeystring, getSharedSecret, getUserEtsyConnection, getAllActiveEtsyConnections, resolveEtsyShop, etsyJson } from "../../shared/etsyOauth.ts";
 import {
@@ -214,8 +215,8 @@ export default async function (req) {
     // SECURITY: this handler performs outbound Etsy API calls and writes financial
     // records with service-role privileges, so the caller must be authenticated.
     // Scheduled workflow runs arrive as the workflow owner (an app admin).
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    const { user, response } = await requireUser(base44);
+    if (response) return response;
 
     const keystring = getKeystring();
     if (!keystring) return Response.json({ error: "Etsy API key not configured" }, { status: 500 });

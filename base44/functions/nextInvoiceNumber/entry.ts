@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { requireUser } from "../../shared/authGate.ts";
 import { nextInvoiceNumber as allocateInvoiceNumber } from "../../shared/invoiceNumbering.ts";
 
 /**
@@ -9,8 +10,8 @@ import { nextInvoiceNumber as allocateInvoiceNumber } from "../../shared/invoice
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    const { user, response } = await requireUser(base44);
+    if (response) return response;
 
     const invoiceNumber = await allocateInvoiceNumber(base44, user.id);
     return Response.json({ invoice_number: invoiceNumber });
