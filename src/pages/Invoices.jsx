@@ -11,6 +11,7 @@ import DataTable from "@/components/ui/DataTable";
 import { format } from "date-fns";
 import { useToast } from "@/components/ui/use-toast";
 import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
+import { invoicePayment } from "@/components/shared/paymentStatus";
 
 const paymentStatusConfig = {
   Draft: { className: "bg-stone-100 text-stone-600 border-stone-200" },
@@ -307,14 +308,21 @@ export default function InvoicesPage() {
       key: "payment_status",
       header: "Payment",
       render: (inv) => {
-        const balance = invoiceBalanceOf(inv);
-        const paymentStatus =
-          inv.status === "Draft" ? "Draft" : balance <= 0.01 ? "Paid" : inv.amount_paid > 0 ? "Partially Paid" : "Unpaid";
+        const payment = invoicePayment(inv);
+        // A draft has not been issued, so it is never a receivable and never reads Unpaid.
+        const paymentStatus = inv.status === "Draft" ? "Draft" : payment.status;
         const config = paymentStatusConfig[paymentStatus] || {};
         return (
-          <Badge variant="outline" className={config.className}>
-            {paymentStatus}
-          </Badge>
+          <div className="flex flex-col items-start gap-1">
+            <Badge variant="outline" className={config.className}>
+              {paymentStatus}
+            </Badge>
+            {paymentStatus !== "Draft" && payment.outstanding > 0.01 && (
+              <span className="text-xs font-medium text-amber-700">
+                ${payment.outstanding.toFixed(2)} still due
+              </span>
+            )}
+          </div>
         );
       },
     },
