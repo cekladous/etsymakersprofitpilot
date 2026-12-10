@@ -429,7 +429,7 @@ export default function RasterAssistantTool() {
                       <Badge className="bg-blue-600 text-white">Closest Match</Badge>
                     )}
                     {matchType === 'generic' && (
-                      <Badge className="bg-amber-600 text-white">Generic Starting Point</Badge>
+                      <Badge className="bg-amber-700 text-white">Generic Starting Point</Badge>
                     )}
                     {matchType === 'category' && (
                       <Badge className="bg-violet-600 text-white">Similar Material</Badge>

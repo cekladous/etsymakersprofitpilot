@@ -1444,7 +1444,7 @@ export default function UnifiedEtsyStatementImport({ open, onOpenChange, embedde
                 <Button variant="outline" onClick={cancelDuplicate} className="flex-1">
                   Cancel
                 </Button>
-                <Button onClick={confirmDuplicateImport} className="bg-amber-600 hover:bg-amber-700 flex-1">
+                <Button onClick={confirmDuplicateImport} className="bg-amber-700 hover:bg-amber-800 text-white flex-1">
                   {duplicateWarning.type === 'duplicate_month' ? 'Replace & Import' : 'Re-import Anyway'}
                 </Button>
               </div>
@@ -1728,7 +1728,7 @@ export default function UnifiedEtsyStatementImport({ open, onOpenChange, embedde
               <Button variant="outline" onClick={cancelDuplicate}>
                 Cancel
               </Button>
-              <Button onClick={confirmDuplicateImport} className="bg-amber-600 hover:bg-amber-700">
+              <Button onClick={confirmDuplicateImport} className="bg-amber-700 hover:bg-amber-800 text-white">
                 Re-import Anyway
               </Button>
             </>

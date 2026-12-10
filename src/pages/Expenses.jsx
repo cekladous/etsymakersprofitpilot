@@ -30,6 +30,7 @@ import DataTable from "@/components/ui/DataTable";
 import EmptyState from "@/components/ui/EmptyState";
 import CSVImporter from "@/components/shared/CSVImporter";
 import ChasePDFImport from "@/components/expenses/ChasePDFImport";
+import ImportHistoryPanel from "@/components/imports/ImportHistoryPanel";
 import DuplicateReviewDialog, { findDuplicateGroups } from "@/components/expenses/DuplicateReviewDialog";
 import ExpenseFormDialog from "@/components/expenses/ExpenseFormDialog";
 import RefundConflictWarning from "@/components/reconciliation/RefundConflictWarning";
@@ -1141,6 +1142,8 @@ export default function Expenses() {
           </Button>
         </div>
       </PageHeader>
+
+      <ImportHistoryPanel kinds={["expenses"]} className="mb-4" />
 
       {/* Summary - Always matches table data */}
       <div className="bg-white rounded-xl border border-stone-100 p-4">

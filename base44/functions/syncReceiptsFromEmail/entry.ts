@@ -52,6 +52,17 @@ function matchesSupplier(senderEmail, senderDom, allowList) {
   });
 }
 
+/**
+ * Stable identity of one receipt line, used to recognise the same purchase when it
+ * arrives again. Deliberately independent of the message id, so a forwarded copy
+ * (which carries a new id) is still recognised as the same expense.
+ */
+function receiptFingerprint(vendor, date, name, qty, total) {
+  return [vendor, date, name, Number(qty) || 0, (Number(total) || 0).toFixed(2)]
+    .map((v) => String(v ?? "").toLowerCase().replace(/\s+/g, " ").trim())
+    .join("|");
+}
+
 export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
@@ -147,7 +158,20 @@ export default async function(req) {
     let imported = 0;
     let skippedNotReceipt = 0;
     let skippedFiltered = 0;
+    let skippedDuplicate = 0;
     const newProcessedIds = [];
+
+    // Dedupe is keyed on the message itself, never on subject, date or amount.
+    // The processed-id array above is only a fast pre-filter: it is capped at 500,
+    // scoped to one connector, and lost if the state write fails, so it can never
+    // be the only guard. These markers live on the expense record itself.
+    const recentPurchases = await base44.entities.MaterialPurchase.filter(
+      { owner_user_id: user.id }, "-created_date", 1000
+    );
+    const fingerprintOwners = new Map();
+    for (const p of recentPurchases || []) {
+      if (p.source_fingerprint) fingerprintOwners.set(p.source_fingerprint, p.source_message_id || "");
+    }
 
     for (const c of candidates) {
       newProcessedIds.push(c.id);
@@ -232,7 +256,23 @@ Return JSON with: is_receipt (boolean), vendor (string), purchase_date (YYYY-MM-
         records.push({ material_name: vendor, vendor, quantity: 1, unit_cost: Number(parsed.total), total_cost: Number(parsed.total) });
       }
 
+      // What this exact message already produced on an earlier run. Checked per line
+      // so an interrupted import resumes instead of duplicating what it managed to save.
+      const priorForMessage = await base44.entities.MaterialPurchase.filter(
+        { owner_user_id: user.id, source_message_id: c.id }, "-created_date", 200
+      );
+      const priorFingerprints = new Set(
+        (priorForMessage || []).map((p) => p.source_fingerprint).filter(Boolean)
+      );
+
       for (const r of records) {
+        const fingerprint = receiptFingerprint(r.vendor, pdate, r.material_name, r.quantity, r.total_cost);
+        // Same message, same line: already imported.
+        if (priorFingerprints.has(fingerprint)) { skippedDuplicate++; continue; }
+        // A different message carrying the identical receipt: a forward or a second inbox.
+        const seenFrom = fingerprintOwners.get(fingerprint);
+        if (seenFrom !== undefined && seenFrom !== c.id) { skippedDuplicate++; continue; }
+
         const purchase = await base44.entities.MaterialPurchase.create({
           owner_user_id: user.id,
           purchase_date: pdate,
@@ -242,8 +282,12 @@ Return JSON with: is_receipt (boolean), vendor (string), purchase_date (YYYY-MM-
           unit_cost: r.unit_cost,
           total_cost: r.total_cost,
           payment_method: paymentMethod || undefined,
-          notes: sourceNote
+          notes: sourceNote,
+          source_message_id: c.id,
+          source_fingerprint: fingerprint
         });
+        priorFingerprints.add(fingerprint);
+        fingerprintOwners.set(fingerprint, c.id);
 
         // Update inventory item (weighted average cost) + transaction, scoped to user
         const existing = await base44.entities.InventoryItem.filter(
@@ -318,7 +362,8 @@ Return JSON with: is_receipt (boolean), vendor (string), purchase_date (YYYY-MM-
       scanned: candidates.length,
       imported,
       skipped_not_receipt: skippedNotReceipt,
-      skipped_filtered: skippedFiltered
+      skipped_filtered: skippedFiltered,
+      skipped_duplicate: skippedDuplicate
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

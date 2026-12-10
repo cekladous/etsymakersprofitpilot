@@ -17,12 +17,16 @@
     },
     "row_count": {
       "type": "number",
-      "description": "Number of orders imported"
+      "description": "Number of rows imported"
+    },
+    "covered_month": {
+      "type": "string",
+      "description": "YYYY-MM of the period the imported file covers, so the history can show which month was uploaded"
     },
     "channel": {
       "type": "string",
       "default": "etsy",
-      "description": "Sales channel"
+      "description": "What was imported: etsy, orders, payment_account, platform_sales, expenses, inventory, products"
     },
     "status": {
       "type": "string",

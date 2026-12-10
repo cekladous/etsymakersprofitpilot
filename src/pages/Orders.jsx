@@ -1661,12 +1661,12 @@ export default function Orders() {
              ].map((item, idx) => (
                <Card
                  key={idx}
-                 className={`cursor-pointer hover:shadow-md hover:border-emerald-300 transition-all ${item.value === 0 ? "opacity-50" : ""}`}
+                 className="cursor-pointer hover:shadow-md hover:border-emerald-300 transition-all"
                  onClick={() => handleFeeCardClick(item.category, item.label, item.isCredit ? -item.value : item.value)}
                >
                  <CardContent className="p-4">
                    <p className="text-xs text-stone-500">{item.label}</p>
-                   <p className={`text-lg font-bold ${item.isCredit ? "text-emerald-600" : "text-stone-900"}`}>
+                   <p className={`text-lg font-bold ${item.value === 0 ? "text-stone-500" : item.isCredit ? "text-emerald-600" : "text-stone-900"}`}>
                      {item.isCredit ? "+" : ""}{formatCurrency(item.value)}
                    </p>
                  </CardContent>

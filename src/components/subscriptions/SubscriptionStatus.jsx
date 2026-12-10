@@ -2,7 +2,7 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Check, AlertCircle } from 'lucide-react';
+import { Check, X, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { useFeatureAccess } from '@/components/shared/useFeatureAccess';
 
@@ -33,7 +33,7 @@ export default function SubscriptionStatus({ subscription }) {
   return (
     <div className="space-y-4">
       {/* Current Plan Card */}
-      <Card className="bg-gradient-to-br from-stone-50 to-stone-100 border-stone-200">
+      <Card className="bg-stone-50 border-stone-200">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <CardTitle className="text-lg">Your Plan</CardTitle>
@@ -111,42 +111,46 @@ export default function SubscriptionStatus({ subscription }) {
           <CardTitle className="text-sm">Included Features</CardTitle>
         </CardHeader>
         <CardContent>
+          {/*
+            A feature the plan does not include is marked with an X, never by fading
+            the row. At opacity-50 the label composited to #A5A5A5 on white (2.46)
+            and the icon to #ECEAE7 (1.20), which is what read as light-on-light.
+          */}
           <div className="grid md:grid-cols-2 gap-3">
-            <div className={`flex items-start gap-2 ${!planConfig?.reconciliation ? 'opacity-50' : ''}`}>
-              <Check className={`w-4 h-4 mt-0.5 flex-shrink-0 ${planConfig?.reconciliation ? 'text-emerald-600' : 'text-stone-300'}`} />
-              <span className="text-sm text-stone-700">Full Reconciliation</span>
-            </div>
-            <div className={`flex items-start gap-2 ${!planConfig?.month_close ? 'opacity-50' : ''}`}>
-              <Check className={`w-4 h-4 mt-0.5 flex-shrink-0 ${planConfig?.month_close ? 'text-emerald-600' : 'text-stone-300'}`} />
-              <span className="text-sm text-stone-700">Month Close & Audit</span>
-            </div>
-            <div className={`flex items-start gap-2 ${planConfig?.monthly_imports === -1 ? '' : 'opacity-50'}`}>
-              <Check className={`w-4 h-4 mt-0.5 flex-shrink-0 ${planConfig?.monthly_imports === -1 ? 'text-emerald-600' : 'text-stone-300'}`} />
-              <span className="text-sm text-stone-700">
-                {planConfig?.monthly_imports === -1 ? 'Unlimited' : `${planConfig?.monthly_imports}`} Etsy Imports
-              </span>
-            </div>
-            <div className={`flex items-start gap-2 ${!planConfig?.csv_exports ? 'opacity-50' : ''}`}>
-              <Check className={`w-4 h-4 mt-0.5 flex-shrink-0 ${planConfig?.csv_exports ? 'text-emerald-600' : 'text-stone-300'}`} />
-              <span className="text-sm text-stone-700">CSV Exports</span>
-            </div>
-            <div className={`flex items-start gap-2 ${planConfig?.max_users < 2 ? 'opacity-50' : ''}`}>
-              <Check className={`w-4 h-4 mt-0.5 flex-shrink-0 ${planConfig?.max_users > 1 ? 'text-emerald-600' : 'text-stone-300'}`} />
-              <span className="text-sm text-stone-700">{planConfig?.max_users} User{planConfig?.max_users > 1 ? 's' : ''}</span>
-            </div>
-            <div className={`flex items-start gap-2 ${!planConfig?.locked_months ? 'opacity-50' : ''}`}>
-              <Check className={`w-4 h-4 mt-0.5 flex-shrink-0 ${planConfig?.locked_months ? 'text-emerald-600' : 'text-stone-300'}`} />
-              <span className="text-sm text-stone-700">Locked Months</span>
-            </div>
+            {[
+              { label: 'Full Reconciliation', included: !!planConfig?.reconciliation },
+              { label: 'Month Close & Audit', included: !!planConfig?.month_close },
+              {
+                label: `${planConfig?.monthly_imports === -1 ? 'Unlimited' : planConfig?.monthly_imports} Etsy Imports`,
+                included: planConfig?.monthly_imports === -1,
+              },
+              { label: 'CSV Exports', included: !!planConfig?.csv_exports },
+              {
+                label: `${planConfig?.max_users} User${planConfig?.max_users > 1 ? 's' : ''}`,
+                included: planConfig?.max_users > 1,
+              },
+              { label: 'Locked Months', included: !!planConfig?.locked_months },
+            ].map((feature) => (
+              <div key={feature.label} className="flex items-start gap-2">
+                {feature.included ? (
+                  <Check className="w-4 h-4 mt-0.5 flex-shrink-0 text-emerald-600" />
+                ) : (
+                  <X className="w-4 h-4 mt-0.5 flex-shrink-0 text-stone-400" />
+                )}
+                <span className={`text-sm ${feature.included ? 'text-stone-700' : 'text-stone-500'}`}>
+                  {feature.label}
+                </span>
+              </div>
+            ))}
           </div>
         </CardContent>
       </Card>
 
       {/* Pricing Message */}
       {subscription.founders_pricing && subscription.plan_id !== 'free' && (
-        <Card className="bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-200">
+        <Card className="bg-accent border-emerald-200">
           <CardContent className="pt-6">
-            <p className="text-sm text-emerald-900 text-center">
+            <p className="text-sm text-foreground text-center">
               <span className="font-semibold">Founders Pricing</span> — Prices will increase as we add features. Early makers keep this rate locked in forever. 🎯
             </p>
           </CardContent>

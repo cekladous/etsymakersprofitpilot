@@ -31,7 +31,7 @@ export default function GracePeriodWarning({ subscription }) {
         <Button 
           size="sm" 
           onClick={() => window.location.href = '/Settings?tab=subscription'}
-          className="bg-amber-600 hover:bg-amber-700 text-white flex-shrink-0"
+          className="bg-amber-700 hover:bg-amber-800 text-white flex-shrink-0"
         >
           Update Payment
         </Button>

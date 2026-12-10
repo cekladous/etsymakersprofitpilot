@@ -42,6 +42,14 @@
     "notes": {
       "type": "string",
       "description": "Additional notes"
+    },
+    "source_message_id": {
+      "type": "string",
+      "description": "Identifier of the email message this expense was read from. The import key: a message is never imported twice, even if the sync state is lost."
+    },
+    "source_fingerprint": {
+      "type": "string",
+      "description": "Stable identity of the receipt line (vendor, date, item, quantity, total). Catches the same receipt arriving again as a forward or through a second inbox."
     }
   },
   "required": [

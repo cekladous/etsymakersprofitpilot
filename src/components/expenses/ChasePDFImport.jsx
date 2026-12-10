@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Upload, Loader2, AlertCircle, CheckCircle2, Copy } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { logImport, monthFromDates } from '@/lib/importLog';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/use-toast';
@@ -180,6 +181,12 @@ export default function ChasePDFImport({ open, onOpenChange }) {
         return { importedCount, totalFound: transactions.length };
     },
     onSuccess: ({ importedCount, totalFound }) => {
+      logImport({
+        kind: 'expenses',
+        fileName: file?.name || 'Expense statement',
+        rows: importedCount,
+        coveredMonth: monthFromDates(transactions.map((t) => t.date)),
+      });
       toast({
         title: 'Import Successful',
         description: `${importedCount} of ${totalFound} transactions imported.`,

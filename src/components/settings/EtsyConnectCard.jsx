@@ -187,7 +187,7 @@ export default function EtsyConnectCard() {
               </ol>
             </div>
             <Button
-              className="w-full bg-orange-600 hover:bg-orange-700"
+              className="w-full bg-orange-700 hover:bg-orange-800 text-white"
               onClick={handleConnect}
               disabled={connecting}
             >

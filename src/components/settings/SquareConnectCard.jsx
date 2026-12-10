@@ -224,7 +224,7 @@ export default function SquareConnectCard() {
                   </p>
                   <Button
                     size="sm"
-                    className="bg-amber-600 hover:bg-amber-700"
+                    className="bg-amber-700 hover:bg-amber-800 text-white"
                     onClick={() => startOAuth(true)}
                     disabled={connecting}
                   >

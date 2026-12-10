@@ -12,6 +12,7 @@ import EtsySoldOrdersImport from "./EtsySoldOrdersImport";
 import EtsyPaymentDepositsImport from "./EtsyPaymentDepositsImport";
 import EtsyPaymentAccountImport from "./EtsyPaymentAccountImport";
 import EtsyImportTabHelp from "./EtsyImportTabHelp";
+import ImportHistoryPanel from "./ImportHistoryPanel";
 import UpgradeCTA from "@/components/subscriptions/UpgradeCTA";
 import { useFeatureAccess } from "@/components/shared/useFeatureAccess";
 
@@ -46,6 +47,8 @@ export default function UnifiedEtsyImportHub({ open, onOpenChange }) {
             <span className="font-medium">Note for Square users:</span> If you process payments through Square on Etsy, your Etsy statement already includes those sales. Don't also import a Square CSV for the same orders — it will cause duplicates.
           </p>
           </DialogHeader>
+
+          <ImportHistoryPanel className="mt-4" />
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-4">
             <TabsList className="grid w-full grid-cols-4">

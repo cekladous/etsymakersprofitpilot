@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { logImport, monthFromDates } from "@/lib/importLog";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Upload, Loader2, CheckCircle2, AlertCircle, FileText } from "lucide-react";
@@ -122,6 +123,12 @@ export default function EtsySoldOrdersImport({ open, onOpenChange, embedded = fa
       return result;
     },
     onSuccess: (result) => {
+      logImport({
+        kind: "orders",
+        fileName: "Sold orders report",
+        rows: (pendingData?.orders || []).length,
+        coveredMonth: monthFromDates((pendingData?.orders || []).map((o) => o.sale_date)),
+      });
       setImportResult(result);
       queryClient.invalidateQueries({ queryKey: ["etsy-orders"] });
       queryClient.invalidateQueries({ queryKey: ["order-fees"] });
