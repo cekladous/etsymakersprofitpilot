@@ -130,11 +130,35 @@ export function buildLedgerLine(entry: any, userId: string) {
   };
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Read one ledger page, surviving Etsy's per-second limit. A historical backfill
+ * walks dozens of windows back to back and Etsy answers a burst with HTTP 429, so
+ * honour its "Retry after" hint instead of abandoning the window and silently
+ * losing the entries it held.
+ */
+async function ledgerJson(token, path, attempts = 4) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      return await etsyJson(token, path);
+    } catch (err) {
+      const hint = /Retry after (\d+)/.exec(err?.message || "");
+      if (err?.status === 429 || hint) {
+        await sleep(hint ? (Number(hint[1]) + 1) * 1000 : 1200 * (attempt + 1));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error("Etsy ledger read hit the rate limit; re-running resumes where it stopped.");
+}
+
 export async function fetchLedgerEntries(accessToken, shopId, minCreated, maxCreated, maxPages = 25) {
   const all = [];
   let offset = 0;
   for (let page = 0; page < maxPages; page++) {
-    const body = await etsyJson(
+    const body = await ledgerJson(
       accessToken,
       `/v3/application/shops/${shopId}/payment-account/ledger-entries?min_created=${minCreated}&max_created=${maxCreated}&limit=100&offset=${offset}`
     );
@@ -214,6 +238,8 @@ export async function syncLedgerForConnection(base44, conn, { from = null, to = 
   for (let start = fromSeconds; start < toSeconds; start += WINDOW) {
     const end = Math.min(start + WINDOW, toSeconds);
     rawEntries.push(...(await fetchLedgerEntries(conn.access_token, shopId, start, end, maxPages)));
+    // Breathing room between windows: a backfill reads dozens in a row.
+    await sleep(400);
   }
   const seenEntries = new Set();
   const entries = rawEntries.filter((e) => {
@@ -222,6 +248,32 @@ export async function syncLedgerForConnection(base44, conn, { from = null, to = 
     seenEntries.add(key);
     return true;
   });
+
+  // The importer deliberately drops money-movement lines (they are not costs), but
+  // they are the only ledger-side record of what Etsy actually processed per year.
+  // Tally them here, from entries already in memory, so a backfill can check its
+  // receipts against the ledger without a second pass over the API.
+  const movement = {};
+  const MOVEMENT_TYPES = new Set([
+    "PAYMENT_GROSS",
+    "REFUND_GROSS",
+    "sales_tax",
+    "sales_tax_refund",
+    "DISBURSE2",
+    "RECOUP",
+    "billing_payment",
+  ]);
+  for (const entry of entries) {
+    const ledgerType = String(entry?.ledger_type || "");
+    if (!MOVEMENT_TYPES.has(ledgerType)) continue;
+    const seconds = Number(entry?.create_date ?? entry?.created_timestamp);
+    if (!seconds) continue;
+    const year = new Date(seconds * 1000).toISOString().slice(0, 4);
+    if (!movement[year]) movement[year] = {};
+    movement[year][ledgerType] = round2(
+      (movement[year][ledgerType] || 0) + Number(entry?.amount || 0) / 100
+    );
+  }
 
   // Existing lines decide what is already stored and which months a statement owns.
   const stored = await base44.asServiceRole.entities.EtsyStatementLine.filter(
@@ -318,5 +370,6 @@ export async function syncLedgerForConnection(base44, conn, { from = null, to = 
     updated: toUpdate.length,
     months: [...months.keys()].sort(),
     statement_owned_months: [...skippedMonths].sort(),
+    money_movement: movement,
   };
 }
